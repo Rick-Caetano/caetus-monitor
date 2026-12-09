@@ -1,0 +1,260 @@
+[
+  {
+    "url": "https://openrouter.ai/api/v1/key",
+    "auth": {
+      "env": [
+        "OPENROUTER_API_KEY"
+      ],
+      "header": "Authorization",
+      "formato": "Bearer {chave}"
+    },
+    "nome": "openrouter-cota",
+    "tipo": "http_json",
+    "campos": [
+      "data.limit",
+      "__positivo__.data.limit_remaining",
+      "data.is_free_tier",
+      "data.expires_at"
+    ],
+    "critico": true,
+    "projetos": [
+      "ai-router",
+      "vision-analyzer"
+    ]
+  },
+  {
+    "url": "https://huggingface.co/api/whoami-v2",
+    "auth": {
+      "env": [
+        "HUGGINGFACE_API_KEY"
+      ],
+      "header": "Authorization",
+      "formato": "Bearer {chave}"
+    },
+    "nome": "huggingface-token",
+    "tipo": "http_json",
+    "campos": [
+      "name",
+      "type",
+      "auth.accessToken.displayName",
+      "auth.accessToken.role"
+    ],
+    "critico": false,
+    "projetos": [
+      "ai-router"
+    ]
+  },
+  {
+    "url": "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/models/search?per_page=1",
+    "auth": {
+      "env": [
+        "CLOUDFLARE_API_TOKEN"
+      ],
+      "header": "Authorization",
+      "formato": "Bearer {chave}"
+    },
+    "nome": "cloudflare-workers-ai",
+    "tipo": "http_json",
+    "campos": [
+      "success"
+    ],
+    "critico": true,
+    "projetos": [
+      "ai-router",
+      "caetus-bot-wap"
+    ]
+  },
+  {
+    "url": "https://api.groq.com/openai/v1/models",
+    "auth": {
+      "env": [
+        "GROQ_API_KEY"
+      ],
+      "header": "Authorization",
+      "formato": "Bearer {chave}"
+    },
+    "nome": "groq-catalogo",
+    "tipo": "http_json",
+    "campos": [
+      "__contagem__.data"
+    ],
+    "critico": false,
+    "projetos": [
+      "ai-router",
+      "caetus-bot-wap"
+    ]
+  },
+  {
+    "url": "https://api.vercel.com/v2/user",
+    "auth": {
+      "env": [
+        "VERCEL_TOKEN"
+      ],
+      "header": "Authorization",
+      "formato": "Bearer {chave}"
+    },
+    "nome": "vercel-conta",
+    "tipo": "http_json",
+    "campos": [
+      "user.username",
+      "user.version",
+      "user.stagingPrefix"
+    ],
+    "critico": true,
+    "projetos": [
+      "caetus-criador-conteudo",
+      "landings",
+      "storage-provider"
+    ]
+  },
+  {
+    "url": "https://ai.google.dev/gemini-api/docs/rate-limits",
+    "nome": "politica-gemini",
+    "tipo": "pagina",
+    "critico": true,
+    "projetos": [
+      "ai-router",
+      "vision-analyzer"
+    ]
+  },
+  {
+    "url": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+    "nome": "politica-cloudflare-workers-ai",
+    "tipo": "pagina",
+    "critico": true,
+    "projetos": [
+      "ai-router",
+      "caetus-bot-wap"
+    ]
+  },
+  {
+    "url": "https://developers.cloudflare.com/workers/platform/limits/",
+    "nome": "politica-cloudflare-workers",
+    "tipo": "pagina",
+    "critico": true,
+    "projetos": [
+      "matricula-virtual"
+    ]
+  },
+  {
+    "url": "https://neon.com/docs/introduction/plans",
+    "nome": "politica-neon",
+    "tipo": "pagina",
+    "inicio": "Neon plans",
+    "critico": false,
+    "projetos": [
+      "crm-caetus"
+    ]
+  },
+  {
+    "url": "https://vercel.com/docs/limits",
+    "nome": "politica-vercel",
+    "tipo": "pagina",
+    "critico": false,
+    "projetos": [
+      "caetus-criador-conteudo",
+      "landings"
+    ]
+  },
+  {
+    "url": "https://resend.com/docs/knowledge-base/account-quotas-and-limits",
+    "nome": "politica-resend",
+    "tipo": "pagina",
+    "critico": false,
+    "projetos": [
+      "caetus-bot-wap",
+      "caetus-monitor",
+      "matricula-virtual"
+    ]
+  },
+  {
+    "url": "https://docs.github.com/en/billing/concepts/product-billing/github-actions",
+    "nome": "politica-github-actions",
+    "tipo": "pagina",
+    "critico": false,
+    "projetos": [
+      "caetus-bot-wap",
+      "caetus-monitor"
+    ]
+  },
+  {
+    "url": "https://ai.google.dev/gemini-api/docs/pricing",
+    "nome": "google-gemini-precos",
+    "tipo": "pagina",
+    "critico": false,
+    "projetos": [
+      "ai-router",
+      "voltflow"
+    ]
+  },
+  {
+    "url": "https://console.groq.com/docs/rate-limits",
+    "nome": "politica-ia-groq",
+    "tipo": "pagina",
+    "critico": false,
+    "projetos": []
+  },
+  {
+    "url": "https://ai.google.dev/gemini-api/docs/pricing",
+    "nome": "politica-ia-gemini",
+    "tipo": "pagina",
+    "critico": false,
+    "projetos": []
+  },
+  {
+    "url": "https://openrouter.ai/pricing",
+    "nome": "politica-ia-openrouter",
+    "tipo": "pagina",
+    "critico": false,
+    "projetos": []
+  },
+  {
+    "url": "https://mistral.ai/pricing/",
+    "nome": "politica-ia-mistral",
+    "tipo": "pagina",
+    "critico": false,
+    "projetos": []
+  },
+  {
+    "url": "https://kilo.ai/docs/gateway/usage-and-billing",
+    "nome": "politica-ia-kilo",
+    "tipo": "pagina",
+    "critico": false,
+    "projetos": []
+  },
+  {
+    "url": "https://www.cerebras.ai/pricing",
+    "nome": "politica-ia-cerebras",
+    "tipo": "pagina",
+    "critico": false,
+    "projetos": []
+  },
+  {
+    "url": "https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf",
+    "nome": "politica-ia-nvidia",
+    "tipo": "pagina",
+    "critico": false,
+    "projetos": []
+  },
+  {
+    "url": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+    "nome": "politica-ia-cloudflare",
+    "tipo": "pagina",
+    "critico": false,
+    "projetos": []
+  },
+  {
+    "url": "https://docs.x.ai/developers/pricing",
+    "nome": "politica-ia-xai",
+    "tipo": "pagina",
+    "critico": false,
+    "projetos": []
+  },
+  {
+    "url": "https://huggingface.co/docs/inference-providers/pricing",
+    "nome": "politica-ia-huggingface",
+    "tipo": "pagina",
+    "critico": false,
+    "projetos": []
+  }
+]

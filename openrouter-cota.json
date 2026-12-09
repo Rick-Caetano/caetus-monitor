@@ -1,0 +1,11 @@
+{
+  "estado": "ok",
+  "http": 200,
+  "valores": {
+    "data.limit": 5,
+    "__positivo__.data.limit_remaining": true,
+    "data.is_free_tier": true,
+    "data.expires_at": null
+  },
+  "verificado_em": 1796771551.4554794
+}

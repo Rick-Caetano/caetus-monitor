@@ -1,0 +1,10 @@
+{
+  "estado": "ok",
+  "http": 200,
+  "valores": {
+    "user.username": "rick-caetano",
+    "user.version": "northstar",
+    "user.stagingPrefix": "rick-caetano"
+  },
+  "verificado_em": 1796771552.9132514
+}
