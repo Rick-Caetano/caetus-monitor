@@ -5,6 +5,7 @@ import { dono, sql } from "@/lib/db";
 import { gravarCard, gravarRadar } from "@/lib/operacoes";
 import { catalogoPublico } from "@/lib/catalogo";
 import { enderecoPublico } from "@/lib/rede";
+import { curto, normalizar, precoAgora, promessa, REGRAS } from "@/lib/alertas";
 
 // MCP do Caetus Monitor (F4, docs/DESIGN-NEWSLETTER.md §8): qualquer IA (Claude, Codex) configura o
 // monitor conversando. Protegido pela chave MCP_CHAVE (cabeçalho Authorization: Bearer).
@@ -274,6 +275,126 @@ const handler = createMcpHandler(
         return texto(lista.length ? `E-mails: ${lista.join(", ")}.` : `Sem lista: vai para ${eu.email}.`);
       },
     );
+    server.registerTool(
+      "criar_alerta_preco",
+      {
+        title: "Alerta de preço",
+        description: "Avisa por e-mail quando um ativo (ação da B3 ou dos EUA, fundo, cripto) cruza uma regra fixa: " +
+          "abaixo de / acima de um preço, queda ou alta de X% no dia, ou movimento fora do normal. Sem IA: o " +
+          "mercado é lido 2x por dia útil (12h30 e 16h30 de Brasília). Responda à pessoa com o texto que volta.",
+        inputSchema: z.object({
+          ticker: z.string().min(1).describe("PETR4, ITUB4, AAPL, BTC... (B3 e cripto são completados sozinhos)"),
+          regra: z.enum(REGRAS),
+          valor: z.number().positive().optional().describe("Preço (abaixo/acima) ou % (queda_dia/alta_dia). Vazio em anormal."),
+        }),
+      },
+      async ({ ticker, regra, valor }) => {
+        const eu = await dono();
+        if (regra !== "anormal" && valor === undefined) return erro(`A regra "${regra}" precisa de um valor.`);
+        const t = normalizar(ticker);
+        const preco = await precoAgora(t);
+        if (preco === null) return erro(`Não achei ${t} no Yahoo Finance. Confira o código do ativo.`);
+        const [a] = await sql`insert into alertas_preco (usuario_id, ticker, regra, valor)
+                              values (${eu.id}, ${t}, ${regra}, ${regra === "anormal" ? null : valor}) returning id`;
+        const agora = preco === undefined ? " (não consegui ver o preço agora; a próxima leitura confere o ativo)"
+          : ` Agora: ${preco.toFixed(2).replace(".", ",")}.`;
+        return texto(`${promessa(t, regra, valor ?? null)}${agora} Alerta ${a.id}.`);
+      },
+    );
+
+    server.registerTool(
+      "salvar_posicao",
+      {
+        title: "Guardar uma posição da carteira",
+        description: "Guarda um ativo que a pessoa tem (quantidade e preço médio são opcionais). A posição entra na " +
+          "leitura do mercado; para receber aviso de preço, crie também um alerta.",
+        inputSchema: z.object({
+          ticker: z.string().min(1),
+          nome: z.string().optional(),
+          quantidade: z.number().positive().optional(),
+          preco_medio: z.number().positive().optional(),
+        }),
+      },
+      async ({ ticker, nome, quantidade, preco_medio }) => {
+        const eu = await dono();
+        const t = normalizar(ticker);
+        if ((await precoAgora(t)) === null) return erro(`Não achei ${t} no Yahoo Finance. Confira o código do ativo.`);
+        await sql`insert into posicoes (usuario_id, ticker, nome, quantidade, preco_medio)
+                  values (${eu.id}, ${t}, ${nome ?? null}, ${quantidade ?? null}, ${preco_medio ?? null})
+                  on conflict (usuario_id, ticker) do update set nome = coalesce(excluded.nome, posicoes.nome),
+                    quantidade = coalesce(excluded.quantidade, posicoes.quantidade),
+                    preco_medio = coalesce(excluded.preco_medio, posicoes.preco_medio)`;
+        return texto(`${curto(t)} guardado na carteira. Entra na leitura do mercado (12h30 e 16h30 dos dias úteis). ` +
+          "Quer um aviso? Peça um alerta de preço (por exemplo, queda de 5% no dia ou movimento fora do normal).");
+      },
+    );
+
+    server.registerTool(
+      "listar_carteira",
+      {
+        title: "Carteira e alertas de preço",
+        description: "As posições guardadas e os alertas de preço (ativos, se já avisaram e quando), com a última leitura de cada ativo.",
+        inputSchema: z.object({}),
+      },
+      async () => {
+        const eu = await dono();
+        const ultima = (t: string) => sql`select dia, preco::float as preco, var1::float as var1 from mercado
+                                          where ticker = ${t} order by dia desc limit 1`;
+        const [posicoes, alertas] = await Promise.all([
+          sql`select id, ticker, nome, quantidade::float as quantidade, preco_medio::float as preco_medio
+              from posicoes where usuario_id = ${eu.id} order by ticker`,
+          sql`select id, ticker, regra, valor::float as valor, ativo, armado, disparado_em
+              from alertas_preco where usuario_id = ${eu.id} order by ativo desc, ticker`,
+        ]);
+        const tickers = [...new Set([...posicoes, ...alertas].map((x) => String(x.ticker)))];
+        const leituras = Object.fromEntries(await Promise.all(tickers.map(async (t) => [t, (await ultima(t))[0] ?? null])));
+        return texto({ posicoes, alertas, ultima_leitura: leituras });
+      },
+    );
+
+    server.registerTool(
+      "remover_alerta_preco",
+      {
+        title: "Remover alerta de preço",
+        description: "Apaga um alerta de preço (use o id de listar_carteira).",
+        inputSchema: z.object({ id: z.number().int() }),
+      },
+      async ({ id }) => {
+        const eu = await dono();
+        const linhas = await sql`delete from alertas_preco where id = ${id} and usuario_id = ${eu.id} returning ticker`;
+        return linhas.length ? texto(`Alerta ${id} (${curto(String(linhas[0].ticker))}) removido.`) : erro(`Alerta ${id} não existe.`);
+      },
+    );
+
+    server.registerTool(
+      "remover_posicao",
+      {
+        title: "Tirar uma posição da carteira",
+        description: "Tira um ativo da carteira (use o id de listar_carteira). Os alertas dele continuam até serem removidos.",
+        inputSchema: z.object({ id: z.number().int() }),
+      },
+      async ({ id }) => {
+        const eu = await dono();
+        const linhas = await sql`delete from posicoes where id = ${id} and usuario_id = ${eu.id} returning ticker`;
+        return linhas.length ? texto(`${curto(String(linhas[0].ticker))} saiu da carteira.`) : erro(`Posição ${id} não existe.`);
+      },
+    );
+
+    server.registerTool(
+      "reagir",
+      {
+        title: "Guardar a reação a um aviso",
+        description: "Guarda, do jeito que a pessoa disse, o que ela achou de um aviso (\"não me mande isso\", \"esse foi " +
+          "útil\"). Não muda regra nenhuma: as reações são lidas depois para ajustar o monitor.",
+        inputSchema: z.object({ texto: z.string().min(1).max(1000), fenomeno_id: z.number().int().optional() }),
+      },
+      async ({ texto: dito, fenomeno_id }) => {
+        const eu = await dono();
+        await sql`insert into reacoes (usuario_id, fenomeno_id, texto) values (${eu.id}, ${fenomeno_id ?? null}, ${dito})`;
+        return texto("Anotado, do jeito que você disse.");
+      },
+    );
+
     server.registerTool(
       "catalogo_ia",
       {

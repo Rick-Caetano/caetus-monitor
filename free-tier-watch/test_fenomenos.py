@@ -373,7 +373,7 @@ class Integracao(unittest.TestCase):
                     {"tipo": "consequencia", "ordem": 1, "texto": "Multas e minas paradas", "alvo": "Vale",
                      "ticker": "VALE3", "card": "Vale", "direcao": "baixa", "provas": [1, 2]},
                     {"tipo": "oportunidade", "texto": "Concorrentes vendem mais minério", "alvo": "Minério",
-                     "direcao": "alta", "provas": []}]})), "falsa"
+                     "direcao": "alta", "provas": []}]})), "falsa/gpt-oss-120b"  # o modelo avaliado (sem modo reduzido)
         if prompt is fenomenos.PROMPT_DEPENDENCIAS:
             cid = self.db.consultar("select id from acompanhamentos where usuario_id = $1", [self.uid])[0]["id"]
             return aceitar(json.dumps([{"id": int(cid), "dependencias": "minério, China, dólar"}])), "falsa"
@@ -427,6 +427,16 @@ class Integracao(unittest.TestCase):
         self.assertEqual(enviados[0], "[fenômeno] Catástrofe: Barragem rompe em MG · afeta Vale")  # um aviso só
         self.assertEqual(len(enviados), 2)  # aviso + uma semanal (a segunda é barrada pela trava)
         self.assertIn("1 fenômeno", enviados[1])
+        # Conselho 09/12: cada decisão da rodada fica registrada (responde "por que (não) me avisou?")
+        dec = self.db.consultar("select decisao, fenomeno_id is not null as tem_fen, envio_id is not null as tem_envio "
+                                "from decisoes where usuario_id = $1 order by id", [self.uid])
+        tipos = [d["decisao"] for d in dec]
+        self.assertIn("triagem:fenomeno", tipos)
+        self.assertIn("triagem:verificar", tipos)
+        self.assertEqual(tipos.count("aviso_enviado"), 1)
+        # (outros testes da classe apagam o fenômeno deles: a decisão fica, com fenomeno_id nulo)
+        self.assertTrue(all(d["tem_fen"] for d in dec if d["decisao"].startswith("triagem:") or d["decisao"] == "aviso_enviado"))
+        self.assertTrue(next(d for d in dec if d["decisao"] == "aviso_enviado")["tem_envio"])
 
     def test_reacao_do_mercado_confirma_verificacao(self):
         fid = self.db.consultar(

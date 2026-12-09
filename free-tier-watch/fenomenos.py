@@ -84,7 +84,9 @@ que o normal (z = quantas vezes a oscilação normal de 30 dias).
 Antes de responder, pense em segunda ordem sobre cada acontecimento:
 1. O que está em jogo: a coisa central que muda ou fica em risco.
 2. Quem perde: tudo que DEPENDE dessa coisa (setores, empresas, sistemas, moedas), não só o \
-ativo que já caiu. Se ela falhar, o que para de funcionar?
+ativo que já caiu. Se ela falhar, o que para de funcionar? Passe sempre por quem depende de \
+quase tudo e cite os que o fato atinge: bancos e meios de pagamento, energia (petróleo e \
+elétricas), seguradoras, transporte e logística, telecom e nuvem.
 3. O mercado precifica o medo antes de o fato acontecer: o ativo exposto costuma cair já no \
 anúncio, mesmo que o risco seja para daqui a anos. Pergunte: o que o mercado vende hoje por medo?
 4. Quem ganha: quem vende a solução, o substituto ou o refúgio.
@@ -348,6 +350,16 @@ def _recalcular(db: Neon, usuario_id: int, hoje: date) -> list[dict[str, Any]]:
     return mudancas
 
 
+def _decidir(db: Neon, usuario_id: int, itens: list[dict[str, Any]]) -> None:
+    """Registro só de escrita (tabela decisoes): por que a rodada fez o que fez com cada fenômeno."""
+    if itens:
+        db.consultar(
+            "insert into decisoes (rodada, usuario_id, fenomeno_id, decisao, motivo) "
+            "select 'fenomenos', $1, x.fenomeno_id, x.decisao, x.motivo from jsonb_to_recordset($2::jsonb) "
+            "as x(fenomeno_id bigint, decisao text, motivo text)",
+            [usuario_id, json.dumps(itens, ensure_ascii=False)])
+
+
 def _avisar(db: Neon, u: dict[str, Any], agora: datetime) -> list[str]:
     """Fenômeno confirmado há pouco e ainda não avisado: um e-mail por fenômeno, até o limite do dia."""
     enviados_hoje = db.consultar(
@@ -355,7 +367,14 @@ def _avisar(db: Neon, u: dict[str, Any], agora: datetime) -> list[str]:
         "and enviado_em > date_trunc('day', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo'",
         [u["id"]])[0]["n"]
     vagas = int(u.get("alertas_por_dia") or 3) - enviados_hoje
-    if vagas <= 0:
+    if vagas <= 0:  # o limite do dia segurou: registra uma vez por fenômeno e por dia
+        db.consultar(
+            "insert into decisoes (rodada, usuario_id, fenomeno_id, decisao, motivo) "
+            "select 'fenomenos', $1, f.id, 'aviso_segurado', $2 from fenomenos f where f.usuario_id = $1 "
+            "and f.estado = 'fenomeno' and f.avisado_em is null and f.confirmado_em > now() - interval '2 days' "
+            "and not exists (select 1 from decisoes d where d.fenomeno_id = f.id and d.decisao = 'aviso_segurado' "
+            "and d.em > now() - interval '1 day')",
+            [u["id"], f"limite de {int(u.get('alertas_por_dia') or 3)} aviso(s) por dia já usado"])
         return []
     ids = [int(l["id"]) for l in db.consultar(
         "select id from fenomenos where usuario_id = $1 and estado = 'fenomeno' and avisado_em is null "
@@ -366,8 +385,10 @@ def _avisar(db: Neon, u: dict[str, Any], agora: datetime) -> list[str]:
         assunto, texto, corpo = semanal.montar_alerta(f, agora)
         semanal.enviar(para, assunto, texto, corpo)  # falhou: levanta e nada é marcado
         db.lote([
-            ("with e as (insert into envios (usuario_id, tipo, assunto) values ($1, 'alerta', $2) returning id) "
-             "insert into envio_fenomenos (envio_id, fenomeno_id) select e.id, $3 from e", [u["id"], assunto, f["id"]]),
+            ("with e as (insert into envios (usuario_id, tipo, assunto) values ($1, 'alerta', $2) returning id), "
+             "l as (insert into envio_fenomenos (envio_id, fenomeno_id) select e.id, $3 from e) "
+             "insert into decisoes (rodada, usuario_id, fenomeno_id, decisao, motivo, envio_id) "
+             "select 'fenomenos', $1, $3, 'aviso_enviado', $2, e.id from e", [u["id"], assunto, f["id"]]),
             ("update fenomenos set avisado_em = now() where id = $1", [f["id"]]),
         ])
         relato.append(f"aviso enviado: {f['titulo']}")
@@ -387,8 +408,10 @@ def _avisar_completos(db: Neon, u: dict[str, Any], ids: list[int], agora: dateti
         assunto, texto, corpo = semanal.montar_completo(f, agora)
         semanal.enviar(para, assunto, texto, corpo)  # falhou: levanta e tenta de novo na próxima rodada
         db.lote([
-            ("with e as (insert into envios (usuario_id, tipo, assunto) values ($1, 'analise', $2) returning id) "
-             "insert into envio_fenomenos (envio_id, fenomeno_id) select e.id, $3 from e", [u["id"], assunto, f["id"]]),
+            ("with e as (insert into envios (usuario_id, tipo, assunto) values ($1, 'analise', $2) returning id), "
+             "l as (insert into envio_fenomenos (envio_id, fenomeno_id) select e.id, $3 from e) "
+             "insert into decisoes (rodada, usuario_id, fenomeno_id, decisao, motivo, envio_id) "
+             "select 'fenomenos', $1, $3, 'analise_enviada', $2, e.id from e", [u["id"], assunto, f["id"]]),
             ("update fenomenos set completo_avisado_em = now() where id = $1", [f["id"]]),
         ])
         relato.append(f"análise completa enviada: {f['titulo']}")
@@ -447,6 +470,7 @@ def rodar(db: Neon | None, agora: datetime | None = None, avisar: bool = False, 
         ligacoes += pelo_ativo
         cands = sinais.candidatos(todos, set(termos) | {s["termo"] for _, s in pelo_ativo})
         relato.append(f"{u['email']}: {len(ligacoes)} evidência(s) de abertos, {len(cands)} candidato(s)")
+        decididas: list[dict[str, Any]] = []
         if cands:
             decisoes, origem = classificar(cands, abertos, cards)
             relato.append(f"  IA: {origem}")
@@ -459,15 +483,20 @@ def rodar(db: Neon | None, agora: datetime | None = None, avisar: bool = False, 
                 if d["acao"] == "mesmo":
                     ligacoes += [(d["mesmo_id"], s) for s in seus]
                     relato.append(f"  continua #{d['mesmo_id']} <- {nomes}")
+                    fid = d["mesmo_id"]
                 else:
                     fid, estado = _criar(db, u["id"], d, seus)
                     ligacoes += [(fid, s) for s in seus]
                     relato.append(f"  {estado} #{fid}: {d['titulo']} <- {nomes}")
+                decididas.append({"fenomeno_id": fid, "decisao": f"triagem:{d['acao']}",
+                                  "motivo": f"{nomes} ({origem})"[:500]})
         if seco:
             continue
         _ligar(db, ligacoes, hoje)
         for m in _recalcular(db, u["id"], hoje):
             relato.append(f"  #{m['id']}: {m['de']} -> {m['para']}")
+            decididas.append({"fenomeno_id": m["id"], "decisao": f"estado:{m['de']}->{m['para']}", "motivo": None})
+        _decidir(db, u["id"], decididas)
         # Foco antes do aviso: o e-mail de confirmação já sai com a primeira análise.
         linhas_foco, encerrados = foco.rodar(db, u["id"], cards, agora, buscar_fn or buscar)
         relato += linhas_foco

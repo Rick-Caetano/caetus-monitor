@@ -220,6 +220,16 @@ class PromptsHonestos(unittest.TestCase):
         self.assertIn("não só o ativo que já caiu", baixo)
         self.assertIn("quem perde", foco.PROMPT.lower())
 
+    def test_lista_de_quem_depende_de_quase_tudo(self):
+        """Conselho 09/12: a última mudança de prompt antes de contar os 60 dias. A triagem e o foco
+        passam sempre pelos setores que dependem de quase tudo, em vez de parar no ativo que caiu."""
+        import fenomenos
+        for prompt in (fenomenos.PROMPT, foco.PROMPT):
+            baixo = prompt.lower()
+            for setor in ("bancos e meios de pagamento", "energia", "seguradoras", "transporte e logística",
+                          "telecom e nuvem"):
+                self.assertIn(setor, baixo)
+
     def test_molde_de_chips_vale_com_outras_palavras(self):
         """Primeiro foco real (09/12): o molde voltou como "hardware e memória" ligado à NVDA, com
         provas que só falavam do fato. A proibição precisa pegar os sinônimos e exigir a notícia."""
@@ -247,6 +257,56 @@ class NivelDoFoco(unittest.TestCase):
             foco.aprofundar(f, [], lambda url, headers=None: (500, ""),
                             datetime(2026, 12, 6, 4, tzinfo=timezone.utc))
         self.assertEqual(vistos["raciocinio"], "medium")
+
+
+class ModoReduzido(unittest.TestCase):
+    """Conselho 09/12: um modelo que ainda não passou no avaliar.py responde (melhor que ficar sem
+    aviso), mas sem "oportunidade" e com o aviso no e-mail. Conta o modelo, não o provedor: o mesmo
+    gpt-oss-120b na Groq, na Cerebras ou no OpenRouter é o modelo avaliado."""
+
+    ANALISE = {"busca": [], "grau": "alto", "resumo": "r", "cadeia": "c", "mercado_leu": None,
+               "itens": [{"tipo": "causa", "ordem": 1, "texto": "causa", "alvo": "", "ticker": None, "card": None,
+                          "direcao": "incerta", "horizonte": None, "provas": []},
+                         {"tipo": "oportunidade", "ordem": 1, "texto": "barato demais", "alvo": "Setor Y",
+                          "ticker": None, "card": None, "direcao": "alta", "horizonte": None, "provas": [],
+                          "risco": "o medo vira fato", "invalida": "ameaça confirmada"}]}
+
+    def _aprofundar(self, origem):
+        from unittest import mock
+        f = {"titulo": "Fraqueza na criptografia", "categoria": "tecnologia", "analise": {}, "efeitos": [],
+             "primeiro_em": "2026-12-06T03:00:00+00:00", "resumo": "", "cadeia": ""}
+        with mock.patch.object(foco, "analisar", lambda *a, **k: (json.loads(json.dumps(self.ANALISE)), origem)):
+            analise, _, _ = foco.aprofundar(f, [], lambda url, headers=None: (500, ""),
+                                            datetime(2026, 12, 6, 4, tzinfo=timezone.utc))
+        return analise
+
+    def test_avaliado_conta_o_modelo_nao_o_provedor(self):
+        import resumir
+        self.assertTrue(resumir.avaliado("groq/openai/gpt-oss-120b"))
+        self.assertTrue(resumir.avaliado("cerebras/gpt-oss-120b"))
+        self.assertTrue(resumir.avaliado("openrouter/openai/gpt-oss-120b:free"))
+        self.assertFalse(resumir.avaliado("nvidia/openai/gpt-oss-20b"))
+        self.assertTrue(resumir.avaliado("gemini/gemini-flash-latest"))  # 23/26 em 09/12
+        self.assertFalse(resumir.avaliado("kilo/kilo-auto/free"))
+        self.assertFalse(resumir.avaliado("nenhuma chave de IA configurada"))
+
+    def test_modelo_nao_avaliado_tira_a_oportunidade_e_marca(self):
+        a = self._aprofundar("kilo/kilo-auto/free")
+        self.assertEqual([i["tipo"] for i in a["itens"]], ["causa"])
+        self.assertEqual(a["modo_reduzido"], "kilo/kilo-auto/free")
+
+    def test_modelo_avaliado_fica_com_tudo(self):
+        a = self._aprofundar("groq/openai/gpt-oss-120b")
+        self.assertEqual([i["tipo"] for i in a["itens"]], ["causa", "oportunidade"])
+        self.assertNotIn("modo_reduzido", a)
+
+    def test_email_avisa_o_modo_reduzido(self):
+        f = {"analise": dict(self.ANALISE, itens=[dict(self.ANALISE["itens"][0], status="hipotese")],
+                             noticias=[], precos={}, modo_reduzido="kilo/kilo-auto/free")}
+        texto, corpo = semanal.analise_blocos(f)
+        self.assertIn("Modo reduzido", chr(10).join(texto))
+        self.assertIn("kilo-auto/free", corpo)
+        self.assertIn("sem oportunidades", corpo)
 
 
 if __name__ == "__main__":

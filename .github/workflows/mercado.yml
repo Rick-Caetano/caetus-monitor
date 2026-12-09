@@ -2,7 +2,8 @@ name: mercado
 
 # Leitura do mercado, 2 vezes por dia (docs/PLANO-F5-ANALISTA.md §1, decisão do dono em 08/12).
 # Dias úteis 12h30 e 16h30 de Brasília: 1 a 2 h depois da abertura e pouco antes do fechamento.
-# Sábado e domingo 12h30, só cripto (a bolsa está fechada). Sem IA e sem chave: só o Yahoo e o banco.
+# Sábado e domingo 12h30, só cripto (a bolsa está fechada). Sem IA: só o Yahoo e o banco. O cofre
+# entra só pela chave do Resend: alerta de preço da carteira (regra fixa) e aviso do tamanho do banco.
 # Movimento fora do normal vira sinal da fonte "mercado" na tabela mercado. Quem o usa é a rodada
 # de fenômenos do radar-noticias (minuto 17 das horas pares UTC), 47 min depois de cada leitura:
 # assim não há duas rodadas de fenômenos ao mesmo tempo nem minutos de Actions gastos à toa.
@@ -26,6 +27,9 @@ jobs:
     timeout-minutes: 10
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      COFRE_CHAVE: ${{ secrets.COFRE_CHAVE }}
+      AVISO_EMAIL_DE: ${{ secrets.AVISO_EMAIL_DE }}
+      AVISO_EMAIL_PARA: ${{ secrets.AVISO_EMAIL_PARA }}
     steps:
       - uses: actions/checkout@v4
 

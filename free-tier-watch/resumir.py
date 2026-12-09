@@ -54,6 +54,24 @@ PROVEDORES = {
 # no limite (429); Kilo grátis (kilo-auto/free) responde em 4-7 s e dá 429 em rajada: último recurso.
 ORDEM_COFRE = ("groq", "openrouter", "cerebras", "nvidia", "gemini", "mistral", "kilo", "xai")
 
+# Modelos que passaram na avaliação com IA real (avaliar.py, caso cripto-0512 no modo difícil).
+# Um modelo fora daqui ainda responde, mas em modo reduzido: a análise sai sem "oportunidade" e o
+# e-mail diz que veio de um modelo não avaliado (conselho de 09/12). Conta o modelo, não o
+# provedor: o gpt-oss-120b é o mesmo na Groq, na Cerebras e no OpenRouter.
+# 09/12: gpt-oss-120b (Groq) 18/26 em 2 voltas; gemini-flash-latest 23/26 em 2 voltas (foco 7/7 nas
+# 3 rodadas). Kilo (kilo-auto/free) 9/13 e NVIDIA (gpt-oss-20b, tempo esgotado) 0/13 ficam de fora.
+# "gemini-flash-latest" é um apelido que o Google pode mudar de modelo: rodar avaliar.py de novo
+# quando o Google anunciar um Flash novo.
+AVALIADOS = {"gpt-oss-120b", "gemini-flash-latest"}
+
+
+def avaliado(origem: str) -> bool:
+    """`origem` no formato que perguntar() devolve: "provedor/modelo"."""
+    if "/" not in origem:
+        return False
+    modelo = origem.split("/", 1)[1].removeprefix("openai/").split(":")[0]
+    return modelo in AVALIADOS
+
 _COFRE: list[tuple[str, str, str, str]] = []
 _ID_DA_CHAVE: dict[str, int] = {}
 # id da chave do cofre -> None (funcionou) ou o motivo do último erro nesta rodada.

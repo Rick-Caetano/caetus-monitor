@@ -71,7 +71,9 @@ Responda SÓ com um objeto JSON:
 
 Método, em segunda ordem:
 1. O que está em jogo e quem DEPENDE disso: setores, empresas e sistemas que param ou perdem \
-valor se a coisa falhar (quem perde).
+valor se a coisa falhar (quem perde). Passe sempre por quem depende de quase tudo e cite os que \
+o fato atinge: bancos e meios de pagamento, energia (petróleo e elétricas), seguradoras, \
+transporte e logística, telecom e nuvem.
 2. O mercado precifica o medo antes de o fato acontecer: olhe PREÇOS e MERCADO. Se o ativo \
 exposto já caiu forte, o medo já está no preço, mesmo que o risco real seja para depois.
 3. Quem ganha: quem vende a solução, o substituto ou o refúgio.
@@ -396,6 +398,9 @@ def aprofundar(f: dict[str, Any], cards: list[dict[str, Any]], buscar_fn: Callab
             analise, origem = perguntar()
             if not analise:
                 return None, novas, origem
+    if not resumir.avaliado(origem):  # modo reduzido: tese de oportunidade só de modelo avaliado
+        analise["itens"] = [i for i in analise["itens"] if i["tipo"] != "oportunidade"]
+        analise["modo_reduzido"] = origem
     novos = {i["ticker"] for i in analise["itens"] if i.get("ticker")} - set(precos)
     precos |= _precos(novos, primeiro.date(), agora.date(), buscar_fn)
     analise["itens"] = selar(analise["itens"], precos)

@@ -167,6 +167,11 @@ def analise_blocos(f: dict[str, Any]) -> tuple[list[str], str]:
     texto = [f"  {cabeca}"]
     h = [f'<div style="margin-top:14px;padding:12px 14px;border:1px solid {NEVOA};border-radius:10px">'
          f'<div style="font-weight:700">{esc(cabeca)}</div>']
+    if a.get("modo_reduzido"):
+        aviso = (f"Modo reduzido: análise de um modelo ainda não avaliado ({a['modo_reduzido']}), "
+                 "sem oportunidades. A IA principal estava fora nesta rodada.")
+        texto.append(f"  {aviso}")
+        h.append(f'<div style="margin-top:6px;font-size:13px;color:#E0A13A">{esc(aviso)}</div>')
     if a.get("mercado_leu"):
         texto.append(f"  Como o mercado leu: {a['mercado_leu']}")
         h.append(f'<div style="margin-top:8px"><b>Como o mercado leu:</b> {esc(a["mercado_leu"])}</div>')

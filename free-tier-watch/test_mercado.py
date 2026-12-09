@@ -163,6 +163,24 @@ class Integracao(unittest.TestCase):
         self.assertEqual([m["ticker"] for m in semana], ["BTC-USD"])
         self.assertIsNone(semana[0]["explicado"])
 
+    def test_alerta_avisa_uma_vez_por_email_e_registra_a_decisao(self):
+        uid = self.db.consultar("insert into usuarios (email) values ('alerta@teste.local') on conflict (email) "
+                                "do update set email = excluded.email returning id")[0]["id"]
+        self.db.consultar("delete from alertas_preco where usuario_id = $1", [uid])
+        self.db.consultar("insert into alertas_preco (usuario_id, ticker, regra, valor) values ($1, 'BTC-USD', 'abaixo', 100000)", [uid])
+        enviados = []
+        agora = datetime(2026, 12, 7, 12, 30, tzinfo=timezone(timedelta(hours=-3)))
+        relato = mercado.rodar(self.db, agora, buscar_falso, enviar_fn=lambda *a: enviados.append(a))
+        self.assertEqual(len(enviados), 1, relato)
+        para, assunto, texto, _ = enviados[0]
+        self.assertEqual(para, ["alerta@teste.local"])
+        self.assertIn("BTC abaixo de 100000", texto)
+        self.assertFalse(self.db.consultar("select armado from alertas_preco where usuario_id = $1", [uid])[0]["armado"])
+        self.assertTrue(self.db.consultar("select 1 from decisoes where usuario_id = $1 and decisao = 'alerta_preco_enviado'", [uid]))
+        # o preço continua abaixo na leitura seguinte: não repete o aviso
+        mercado.rodar(self.db, agora + timedelta(hours=4), buscar_falso, enviar_fn=lambda *a: enviados.append(a))
+        self.assertEqual(len(enviados), 1)
+
 
 class Ligacao(unittest.TestCase):
     """F5 §2: movimento de um ativo que um fenômeno aberto cita vira evidência dele, sem IA."""
@@ -229,6 +247,67 @@ class Cegueira(unittest.TestCase):
         atravessa = [m[0], datetime(2026, 11, 3, tzinfo=self.UTC)]
         self.assertEqual(mercado.lacunas(atravessa, desde=datetime(2026, 11, 2, 12, tzinfo=self.UTC),
                                          ate=datetime(2026, 11, 3, 4, tzinfo=self.UTC)), [tuple(atravessa)])
+
+
+class AlertaDePreco(unittest.TestCase):
+    """Conselho 09/12: alerta por regra fixa na leitura do mercado, sem IA. Avisa uma vez quando a
+    condição passa a valer e só rearma quando ela deixa de valer (sem repetir o mesmo aviso)."""
+
+    M = {"dia": date(2026, 12, 9), "preco": 29.4, "var1": -2.1, "var3": -4.0, "z3": -1.2}
+
+    def a(self, regra, valor=None, armado=True, ticker="PETR4.SA"):
+        return {"id": 1, "usuario_id": 7, "ticker": ticker, "regra": regra, "valor": valor, "armado": armado}
+
+    def test_cada_regra(self):
+        self.assertTrue(mercado.condicao(self.a("abaixo", 30), self.M))
+        self.assertFalse(mercado.condicao(self.a("acima", 30), self.M))
+        self.assertTrue(mercado.condicao(self.a("queda_dia", 2), self.M))
+        self.assertFalse(mercado.condicao(self.a("queda_dia", 3), self.M))
+        self.assertFalse(mercado.condicao(self.a("alta_dia", 1), self.M))
+        self.assertFalse(mercado.condicao(self.a("anormal"), self.M))
+        self.assertTrue(mercado.condicao(self.a("anormal"), dict(self.M, var3=-26.9, z3=-6.1)))
+
+    def test_dispara_uma_vez_e_rearma_quando_a_condicao_some(self):
+        medidas = {"PETR4.SA": self.M}
+        disparar, desarmar, rearmar = mercado.conferir_alertas([self.a("abaixo", 30)], medidas)
+        self.assertEqual(([x["id"] for x in disparar], desarmar, rearmar), ([1], [1], []))
+        # já avisado e o preço continua abaixo: não repete
+        self.assertEqual(mercado.conferir_alertas([self.a("abaixo", 30, armado=False)], medidas), ([], [], []))
+        # o preço voltou para cima: rearma, sem aviso
+        self.assertEqual(mercado.conferir_alertas([self.a("abaixo", 28, armado=False)], medidas), ([], [], [1]))
+
+    def test_ativo_sem_leitura_nao_mexe_no_alerta(self):
+        self.assertEqual(mercado.conferir_alertas([self.a("abaixo", 30)], {}), ([], [], []))
+
+    def test_texto_do_aviso_diz_a_regra_o_preco_e_o_dia(self):
+        t = mercado.texto_alerta(self.a("abaixo", 30), self.M)
+        self.assertIn("PETR4", t)
+        self.assertNotIn(".SA", t)
+        self.assertIn("abaixo de 30", t)
+        self.assertIn("29,40", t)
+        self.assertIn("−2,1% no dia", t)
+
+    def test_promessa_diz_quando_escreve_e_o_que_nao_vigia(self):
+        p = mercado.promessa("PETR4.SA", "abaixo", 30)
+        self.assertTrue(p.startswith("Vou te escrever quando PETR4"))
+        self.assertIn("12h30 e 16h30", p)
+        self.assertIn("não é tempo real", p)
+
+    def test_ticker_normalizado(self):
+        self.assertEqual(mercado.normalizar("petr4"), "PETR4.SA")
+        self.assertEqual(mercado.normalizar("BTC"), "BTC-USD")
+        self.assertEqual(mercado.normalizar("aapl"), "AAPL")
+        self.assertEqual(mercado.normalizar("ITUB4.SA"), "ITUB4.SA")
+
+
+class TamanhoDoBanco(unittest.TestCase):
+    """Conselho 09/12: aviso quando o banco passa de 60% do plano grátis (0,5 GB do Neon)."""
+
+    def test_avisa_acima_de_60_por_cento(self):
+        self.assertIsNone(mercado.aviso_banco(200 * 1024 ** 2))
+        aviso = mercado.aviso_banco(330 * 1024 ** 2)
+        self.assertIn("64%", aviso)
+        self.assertIn("330 MB", aviso)
 
 
 if __name__ == "__main__":

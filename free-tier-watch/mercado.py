@@ -15,9 +15,11 @@ abertura e pouco antes do fechamento) e 12h30 no fim de semana, só cripto.
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import math
 import os
+import re
 import sys
 import urllib.parse
 from dataclasses import dataclass
@@ -146,6 +148,97 @@ def lista_do_dia(agora: datetime, extras: set[str]) -> list[Ativo]:
     return todos
 
 
+# --- alerta de preço por regra fixa (conselho 09/12, sem IA) ---------------------
+
+CRIPTOS = {"BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "BNB", "LTC", "DOT", "AVAX", "LINK"}
+_B3 = re.compile(r"[A-Z]{4}\d{1,2}")
+
+
+def normalizar(ticker: str) -> str:
+    """Como o Yahoo lê: PETR4 -> PETR4.SA, BTC -> BTC-USD; o resto fica como veio (AAPL, ^BVSP)."""
+    t = ticker.strip().upper()
+    if _B3.fullmatch(t):
+        return t + ".SA"
+    if t in CRIPTOS:
+        return t + "-USD"
+    return t
+
+
+def _num(v: float) -> str:
+    """30 -> "30"; 29.4 -> "29,40"."""
+    return str(int(v)) if float(v).is_integer() else f"{v:.2f}".replace(".", ",")
+
+
+def _curto(ticker: str) -> str:
+    return ticker.removesuffix(".SA").removesuffix("-USD")
+
+
+def _regra(regra: str, valor: float | None) -> str:
+    return {"abaixo": f"ficar abaixo de {_num(valor or 0)}", "acima": f"passar de {_num(valor or 0)}",
+            "queda_dia": f"cair {_num(valor or 0)}% ou mais no dia", "alta_dia": f"subir {_num(valor or 0)}% ou mais no dia",
+            "anormal": "fizer um movimento fora do normal (3 pregões, bem além da oscilação de 30 dias)"}[regra]
+
+
+def condicao(alerta: dict[str, Any], m: dict[str, Any]) -> bool:
+    regra, valor = alerta["regra"], alerta.get("valor")
+    if regra == "anormal":
+        return anormal(m)
+    if regra in ("abaixo", "acima"):
+        return m["preco"] <= float(valor) if regra == "abaixo" else m["preco"] >= float(valor)
+    if m.get("var1") is None:
+        return False
+    return m["var1"] <= -abs(float(valor)) if regra == "queda_dia" else m["var1"] >= abs(float(valor))
+
+
+def conferir_alertas(alertas: list[dict[str, Any]], medidas: dict[str, dict[str, Any]]
+                     ) -> tuple[list[dict[str, Any]], list[int], list[int]]:
+    """(alertas a avisar, ids a desarmar, ids a rearmar). Sem leitura do ativo, nada muda."""
+    disparar, desarmar, rearmar = [], [], []
+    for a in alertas:
+        m = medidas.get(a["ticker"])
+        if not m:
+            continue
+        vale = condicao(a, m)
+        if vale and a["armado"]:
+            disparar.append(a)
+            desarmar.append(int(a["id"]))
+        elif not vale and not a["armado"]:
+            rearmar.append(int(a["id"]))
+    return disparar, desarmar, rearmar
+
+
+def texto_alerta(alerta: dict[str, Any], m: dict[str, Any]) -> str:
+    """"PETR4 abaixo de 30: 29,40, −2,1% no dia (leitura de 09/12)"."""
+    v = abs(float(alerta.get("valor") or 0))
+    oque = {"abaixo": f"abaixo de {_num(v)}", "acima": f"acima de {_num(v)}",
+            "queda_dia": f"caiu {_num(v)}% ou mais no dia", "alta_dia": f"subiu {_num(v)}% ou mais no dia",
+            "anormal": "fez um movimento fora do normal"}[alerta["regra"]]
+    dia = m["dia"].strftime("%d/%m") if hasattr(m["dia"], "strftime") else str(m["dia"])
+    var = f", {_pct(m['var1'])} no dia" if m.get("var1") is not None else ""
+    preco = f"{float(m['preco']):.2f}".replace(".", ",")
+    return f"{_curto(alerta['ticker'])} {oque}: {preco}{var} (leitura de {dia})"
+
+
+def promessa(ticker: str, regra: str, valor: float | None) -> str:
+    """O que o MCP responde ao criar o alerta: quando escreve e o que não consegue vigiar."""
+    return (f"Vou te escrever quando {_curto(ticker)} {_regra(regra, valor)}. Leio o preço às 12h30 e 16h30 "
+            "(Brasília) nos dias úteis e, cripto, também às 12h30 no fim de semana: não é tempo real, um toque "
+            "rápido no meio do pregão pode passar sem aviso. Aviso uma vez e só de novo depois que a condição "
+            "deixar de valer.")
+
+
+LIMITE_BANCO = 512 * 1024 ** 2  # plano grátis do Neon: 0,5 GB
+AVISO_BANCO = 0.60
+
+
+def aviso_banco(tamanho: int) -> str | None:
+    fracao = tamanho / LIMITE_BANCO
+    if fracao < AVISO_BANCO:
+        return None
+    return (f"O banco do monitor está em {fracao * 100:.0f}% do plano grátis ({tamanho / 1024 ** 2:.0f} MB de "
+            "512 MB). Hora de apagar dado antigo (artigos e leituras velhas) antes de chegar no limite.")
+
+
 # --- banco e rede -------------------------------------------------------------
 
 def _tickers_dos_fenomenos(db) -> set[str]:
@@ -156,12 +249,105 @@ def _tickers_dos_fenomenos(db) -> set[str]:
     return {l["t"] for l in linhas if l["t"]}
 
 
-def rodar(db, agora: datetime | None = None, buscar_fn: Callable | None = None, seco: bool = False) -> list[str]:
+def _tickers_da_carteira(db) -> set[str]:
+    """Posições e alertas ativos de todo mundo: uma leitura por ativo, não por pessoa."""
+    try:
+        linhas = db.consultar("select ticker from posicoes union select ticker from alertas_preco where ativo")
+    except Exception:  # tabela ainda não migrada
+        return set()
+    return {l["ticker"] for l in linhas}
+
+
+def _enviar(para: list[str], assunto: str, texto: str, corpo_html: str) -> None:
+    import enviar_email
+    enviar_email.enviar(assunto, texto, corpo_html, para=para)
+
+
+def _destinos(db, usuario_id: int) -> list[str]:
+    u = db.consultar("select email, to_jsonb(emails_destino) as destinos from usuarios where id = $1", [usuario_id])
+    return (_lista(u[0]["destinos"]) or [u[0]["email"]]) if u else []
+
+
+def _ids(ids: list[int]) -> str:
+    return "{" + ",".join(str(int(i)) for i in ids) + "}"
+
+
+def avisar_alertas(db, medidas: dict[str, dict[str, Any]], enviar_fn: Callable, seco: bool = False) -> list[str]:
+    """Confere os alertas de preço com as leituras desta rodada e manda um e-mail por pessoa. Só
+    desarma depois que o e-mail saiu: se falhar, avisa na próxima leitura."""
+    try:
+        ativos = db.consultar("select id, usuario_id, ticker, regra, valor::float as valor, armado "
+                              "from alertas_preco where ativo")
+    except Exception:  # tabela ainda não migrada
+        return []
+    disparar, _, rearmar = conferir_alertas(ativos, medidas)
+    relato = []
+    if rearmar and not seco:
+        db.consultar("update alertas_preco set armado = true where id = any($1::bigint[])", [_ids(rearmar)])
+    por_pessoa: dict[int, list[dict[str, Any]]] = {}
+    for a in disparar:
+        por_pessoa.setdefault(int(a["usuario_id"]), []).append(a)
+    for uid, lista in por_pessoa.items():
+        linhas = [texto_alerta(a, medidas[a["ticker"]]) for a in lista]
+        relato.append(f"alerta de preço: {'; '.join(linhas)}")
+        if seco:
+            continue
+        assunto = f"[alerta] {linhas[0].split(':')[0]}" if len(linhas) == 1 else f"[alerta] {len(linhas)} alertas de preço"
+        texto = "\n".join(["Caetus Monitor · alerta de preço", ""] + linhas +
+                          ["", "Regra fixa que você pediu; leitura 2x por dia útil, não é tempo real."])
+        corpo = ("<div style=\"font-family:system-ui,sans-serif;font-size:15px;line-height:1.5\">"
+                 "<p><b>Caetus Monitor · alerta de preço</b></p>"
+                 + "".join(f"<p>{html.escape(l)}</p>" for l in linhas)
+                 + "<p style=\"color:#666;font-size:13px\">Regra fixa que você pediu; leitura 2x por dia útil, "
+                   "não é tempo real.</p></div>")
+        try:
+            enviar_fn(_destinos(db, uid), assunto, texto, corpo)
+        except Exception as exc:
+            relato.append(f"  e-mail do alerta falhou ({type(exc).__name__}); avisa na próxima leitura")
+            continue
+        db.lote([
+            ("update alertas_preco set armado = false, disparado_em = now() where id = any($1::bigint[])",
+             [_ids([a["id"] for a in lista])]),
+            ("insert into decisoes (rodada, usuario_id, decisao, motivo) values ('mercado', $1, 'alerta_preco_enviado', $2)",
+             [uid, "; ".join(linhas)[:500]]),
+        ])
+    return relato
+
+
+def conferir_banco(db, enviar_fn: Callable, seco: bool = False) -> list[str]:
+    """Banco acima de 60% do plano grátis: avisa o dono por e-mail no máximo uma vez a cada 7 dias."""
+    aviso = aviso_banco(int(db.consultar("select pg_database_size(current_database()) as b")[0]["b"]))
+    if not aviso:
+        return []
+    relato = [f"banco: {aviso}"]
+    try:
+        ja = db.consultar("select 1 from decisoes where decisao = 'aviso_banco' and em > now() - interval '7 days'")
+    except Exception:  # tabela ainda não migrada
+        return relato
+    if seco or ja:
+        return relato
+    dono = db.consultar("select id from usuarios order by id limit 1")
+    if not dono:
+        return relato
+    try:
+        enviar_fn(_destinos(db, int(dono[0]["id"])), "[monitor] banco perto do limite grátis", aviso,
+                  f"<p style=\"font-family:system-ui,sans-serif\">{html.escape(aviso)}</p>")
+    except Exception as exc:
+        return relato + [f"  e-mail do aviso do banco falhou ({type(exc).__name__})"]
+    db.consultar("insert into decisoes (rodada, usuario_id, decisao, motivo) values ('mercado', $1, 'aviso_banco', $2)",
+                 [int(dono[0]["id"]), aviso])
+    return relato
+
+
+def rodar(db, agora: datetime | None = None, buscar_fn: Callable | None = None, seco: bool = False,
+          enviar_fn: Callable | None = None) -> list[str]:
     from watch import buscar
     agora = agora or datetime.now(timezone.utc)
     buscar_fn = buscar_fn or buscar
+    enviar_fn = enviar_fn or _enviar
     lidos, falhas, gritos, linhas = 0, [], [], []
-    for a in lista_do_dia(agora, _tickers_dos_fenomenos(db)):
+    medidas: dict[str, dict[str, Any]] = {}
+    for a in lista_do_dia(agora, _tickers_dos_fenomenos(db) | _tickers_da_carteira(db)):
         status, corpo = buscar_fn(url(a.ticker), headers=NAVEGADOR)
         try:
             serie = ler_serie(corpo) if status == 200 else []
@@ -171,6 +357,7 @@ def rodar(db, agora: datetime | None = None, buscar_fn: Callable | None = None, 
             falhas.append(f"{a.ticker} (HTTP {status})" if status != 200 else a.ticker)
             continue
         m = medir(serie)
+        medidas[a.ticker] = m
         lidos += 1
         e_anormal = anormal(m)
         if e_anormal:
@@ -180,6 +367,8 @@ def rodar(db, agora: datetime | None = None, buscar_fn: Callable | None = None, 
     relato = [f"mercado: {lidos} lidos, {len(gritos)} anormal(is)" + (f": {'; '.join(gritos)}" if gritos else "")]
     if falhas:
         relato.append(f"mercado: sem leitura de {', '.join(falhas)}")
+    relato += avisar_alertas(db, medidas, enviar_fn, seco)
+    relato += conferir_banco(db, enviar_fn, seco)
     if seco or not linhas:
         return relato
     db.lote([
@@ -297,7 +486,10 @@ def main(argv: list[str] | None = None) -> int:
     carregar_env()
     if not os.environ.get("DATABASE_URL"):
         raise SystemExit("DATABASE_URL não definido.")
-    for linha in rodar(Neon(os.environ["DATABASE_URL"]), seco=args.seco):
+    db = Neon(os.environ["DATABASE_URL"])
+    import cofre  # a chave do Resend (e-mail do alerta) vem do cofre
+    print(cofre.ativar(db)[1])
+    for linha in rodar(db, seco=args.seco):
         print(linha)
     return 0
 

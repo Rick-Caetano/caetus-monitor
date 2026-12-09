@@ -5,7 +5,7 @@ O caso fica em casos/<nome>.json (dados reais congelados: candidatos, fenômenos
 movimentos do mercado e manchetes até o dia da rodada). Os cards vêm do banco, só leitura;
 as chaves de IA vêm do cofre, como na rodada de verdade. Nada é gravado.
 
-    python free-tier-watch/avaliar.py cripto-0512 [--etapa triagem|foco|tudo] [--dificil] [--vezes N]
+    python free-tier-watch/avaliar.py cripto-0512 [--etapa triagem|foco|tudo] [--dificil] [--vezes N] [--provedor P]
 
 --dificil tira do foco as manchetes que já ligam o fato às criptomoedas: a IA precisa chegar
 sozinha à conclusão (é o teste do que o dono cobrou em 08/12). Sai 0 só se tudo passar.
@@ -168,16 +168,28 @@ def aprofundar(f: dict[str, Any], cards: list[dict[str, Any]], lista: list[dict[
     return foco.analisar(f, cards, lista, {}, movimentos)
 
 
-def _cards() -> tuple[list[dict[str, Any]], str]:
-    """Cards do dono (primeiro usuário), só leitura; e o cofre ligado para a IA."""
+def _cards(provedor: str | None = None) -> tuple[list[dict[str, Any]], str]:
+    """Cards do dono (primeiro usuário), só leitura; e o cofre ligado para a IA. Com `provedor`,
+    a IA da rodada é só esse provedor, com todas as chaves dele no cofre, até as desligadas (é
+    assim que um provedor novo é avaliado antes de ser ligado). O caminho da chamada é o mesmo."""
     from neon import Neon
     from watch import carregar_env
     import cofre
+    import resumir
     carregar_env()
     if not os.environ.get("DATABASE_URL"):
         raise SystemExit("DATABASE_URL não definido.")
     db = Neon(os.environ["DATABASE_URL"])
     _, nota = cofre.ativar(db)
+    if provedor:
+        chaves = [c for c in db.consultar(
+            "select id, provedor, rotulo, conta_id, decifrar(segredo, $1) as valor, modelo from chaves "
+            "where provedor = $2 order by falhas, id", [cofre._senha(), provedor]) if c["valor"]]
+        if not chaves:
+            raise SystemExit(f"Nenhuma chave de {provedor} no cofre.")
+        resumir.usar_chaves(chaves)
+        os.environ["RESUMO_IA_PROVEDOR"] = provedor  # nenhum outro provedor entra de reserva
+        nota = f"só {provedor}: {len(chaves)} chave(s) do cofre, ativas e desligadas"
     dono = db.consultar("select id from usuarios order by id limit 1")
     return (fenomenos._cards(db, int(dono[0]["id"])) if dono else []), nota
 
@@ -188,9 +200,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--etapa", choices=["triagem", "foco", "tudo"], default="tudo")
     ap.add_argument("--dificil", action="store_true", help="Foco sem as manchetes que já citam criptomoeda.")
     ap.add_argument("--vezes", type=int, default=1)
+    ap.add_argument("--provedor", help="Avalia só este provedor (gemini, nvidia, kilo...), com as chaves dele no cofre.")
     args = ap.parse_args(argv)
     caso = carregar_caso(args.caso)
-    cards, nota = _cards()
+    cards, nota = _cards(args.provedor)
     print(f"{caso['nome']}: {caso['descricao']}\n{nota}; {len(cards)} card(s)")
     total = [0, 0]
     for volta in range(1, args.vezes + 1):
