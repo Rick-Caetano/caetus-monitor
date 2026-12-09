@@ -1,0 +1,129 @@
+# Registro central dos serviços de camada gratuita vigiados, de TODOS os projetos.
+#
+# Este arquivo é o único lugar que muda para vigiar um serviço novo. Nenhum
+# conhecimento de provedor mora no script.
+#
+# Tipos de checagem
+# -----------------
+# http_json    GET numa URL que devolve JSON, autenticado por variável de ambiente, e
+#              guarda só os campos listados em `campos`. Pega cota, teto de gasto e
+#              validade de chave, que é onde free tier quebra de verdade.
+# pagina       Baixa uma página de preços/limites, extrai o texto e compara com o
+#              retrato anterior. Pega mudança de POLÍTICA anunciada. Página ilegível
+#              (antibot, renderizada no cliente) vira "nao_verificavel", nunca mudança.
+#
+# O tipo `ai_router` da skill local não entra aqui: ele depende do ai-router do
+# CaetusClaude, que não existe no runner do GitHub. A checagem por geração real
+# continua sendo feita localmente pela skill `.claude/skills/free-tier-watch`.
+#
+# `critico: true`  se mudar ou cair, quebra trabalho em produção (assunto [CRÍTICO]).
+# `projetos`       quem é afetado. Aparece no e-mail.
+# Os segredos de cada `auth.env` precisam existir em Settings > Secrets do repositório
+# e ser repassados no passo "Confere os serviços" do workflow.
+
+servicos:
+
+  - nome: openrouter-cota
+    tipo: http_json
+    critico: true
+    projetos: [ai-router, vision-analyzer]
+    url: https://openrouter.ai/api/v1/key
+    auth:
+      header: Authorization
+      formato: "Bearer {chave}"
+      env: [OPENROUTER_API_KEY]
+    campos: [data.limit, __positivo__.data.limit_remaining, data.is_free_tier, data.expires_at]
+    # Em 2026-09-13 esta chave estava com limit=0: todo modelo respondia 403, inclusive
+    # os gratuitos. `data.usage` e o saldo exato ficaram de fora de propósito: mudam
+    # a cada uso e geravam [CRÍTICO] falso toda semana. Vale só "tem saldo?" (true/false).
+
+  - nome: huggingface-token
+    tipo: http_json
+    critico: false
+    projetos: [ai-router]
+    url: https://huggingface.co/api/whoami-v2
+    auth:
+      header: Authorization
+      formato: "Bearer {chave}"
+      env: [HUGGINGFACE_API_KEY]
+    campos: [name, type, auth.accessToken.displayName, auth.accessToken.role]
+
+  - nome: cloudflare-workers-ai
+    tipo: http_json
+    critico: true
+    projetos: [ai-router, caetus-bot-wap]
+    url: https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/models/search?per_page=1
+    auth:
+      header: Authorization
+      formato: "Bearer {chave}"
+      env: [CLOUDFLARE_API_TOKEN]
+    # Só se a chave e a conta respondem. A contagem de modelos muda sempre que a
+    # Cloudflare publica um modelo novo e não é política de free tier: catálogo de
+    # modelos é vigiado dentro de cada aplicação que depende de um modelo específico.
+    campos: [success]
+
+  - nome: groq-catalogo
+    tipo: http_json
+    critico: false
+    projetos: [ai-router, caetus-bot-wap]
+    url: https://api.groq.com/openai/v1/models
+    auth:
+      header: Authorization
+      formato: "Bearer {chave}"
+      env: [GROQ_API_KEY]
+    campos: [__contagem__.data]
+
+  - nome: vercel-conta
+    tipo: http_json
+    critico: true
+    projetos: [landings, caetus-criador-conteudo, storage-provider]
+    url: https://api.vercel.com/v2/user
+    auth:
+      header: Authorization
+      formato: "Bearer {chave}"
+      env: [VERCEL_TOKEN]
+    campos: [user.username, user.version, user.stagingPrefix]
+
+  - nome: politica-gemini
+    tipo: pagina
+    critico: true
+    projetos: [ai-router, vision-analyzer]
+    url: https://ai.google.dev/gemini-api/docs/rate-limits
+
+  - nome: politica-cloudflare-workers-ai
+    tipo: pagina
+    critico: true
+    projetos: [ai-router, caetus-bot-wap]
+    url: https://developers.cloudflare.com/workers-ai/platform/pricing/
+
+  - nome: politica-cloudflare-workers
+    tipo: pagina
+    critico: true
+    projetos: [matricula-virtual]
+    url: https://developers.cloudflare.com/workers/platform/limits/
+
+  - nome: politica-neon
+    tipo: pagina
+    critico: false
+    projetos: [crm-caetus]
+    url: https://neon.com/docs/introduction/plans
+    # Compara a partir do título: acima dele fica um banner de novidade que troca toda semana.
+    inicio: Neon plans
+
+  - nome: politica-vercel
+    tipo: pagina
+    critico: false
+    projetos: [landings, caetus-criador-conteudo]
+    url: https://vercel.com/docs/limits
+
+  - nome: politica-resend
+    tipo: pagina
+    critico: false
+    projetos: [matricula-virtual, caetus-bot-wap, caetus-monitor]
+    url: https://resend.com/docs/knowledge-base/account-quotas-and-limits
+
+  - nome: politica-github-actions
+    tipo: pagina
+    critico: false
+    projetos: [caetus-monitor, caetus-bot-wap]
+    url: https://docs.github.com/en/billing/concepts/product-billing/github-actions

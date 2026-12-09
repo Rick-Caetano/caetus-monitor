@@ -1,0 +1,38 @@
+name: teste-email
+
+# Botão "Run workflow": manda UM e-mail de teste ([TESTE] no assunto) com mudanças
+# inventadas, passando pela IA de verdade. Não mexe nos retratos nem na prova de vida
+# do mês. Serve para conferir chaves, IA e formato sem esperar um serviço mudar.
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # Chaves: todas no cofre do painel (passo "Carrega as chaves do cofre", via $GITHUB_ENV).
+      # No GitHub só ficam o banco e a senha-mestra. Banco fora do ar = rodada falha e o
+      # Healthchecks avisa por conta própria que o ping não chegou.
+      COFRE_CHAVE: ${{ secrets.COFRE_CHAVE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Roda os testes automáticos
+        run: python free-tier-watch/test_resumir.py
+      - name: Carrega as chaves do cofre
+        if: env.DATABASE_URL != '' && env.COFRE_CHAVE != ''
+        run: python free-tier-watch/cofre.py exportar --github
+      - name: Manda o e-mail de teste
+        env:
+          AVISO_EMAIL_DE: ${{ secrets.AVISO_EMAIL_DE }}
+          AVISO_EMAIL_PARA: ${{ secrets.AVISO_EMAIL_PARA }}
+          RESUMO_IA_PROVEDOR: ${{ vars.RESUMO_IA_PROVEDOR }}
+          RESUMO_IA_MODELO: ${{ vars.RESUMO_IA_MODELO }}
+        run: python free-tier-watch/enviar_email.py --teste

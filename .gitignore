@@ -1,0 +1,12 @@
+.env
+__pycache__/
+*.pyc
+# Retratos locais e saída de teste. No GitHub eles moram na branch estado/free-tier-watch.
+estado/
+resultado.json
+
+# metadado do Google Drive (pasta sincronizada)
+desktop.ini
+
+# registros locais da ferramenta de navegador (Playwright MCP)
+.playwright-mcp/

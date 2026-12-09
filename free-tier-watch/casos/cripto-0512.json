@@ -1,0 +1,478 @@
+{
+ "nome": "cripto-0512",
+ "descricao": "Rodada de 06/12 03h20 UTC: declaração conjunta Anthropic/OpenAI (05/12) sobre fraquezas na criptografia, depois de Bitcoin −26,9% e Ether −19,3% em 3 dias. Em 08/12 o monitor falou de chips/NVDA e nunca ligou a queda das cripto.",
+ "linha_do_tempo": [
+  "30/11 Anthropic diz ter achado fraqueza teórica em criptografia avançada (NPR, Guardian, Yahoo)",
+  "01/12 HN: avaliação inicial dos achados sobre criptografia de reticulados (814 pontos)",
+  "03/12 NSA recomenda transição imediata para criptografia pós-quântica; big techs apoiam",
+  "03/12 a 05/12 Bitcoin cai de 58.868 para 43.018 dólares (−26,9%)",
+  "05/12 declaração conjunta Anthropic/OpenAI: sem ameaça imediata, migração pós-quântica até 2027"
+ ],
+ "triagem": {
+  "candidatos": [
+   {
+    "fonte": "hn",
+    "nome": "Joint statement from Anthropic and OpenAI on recent advances in cryptography",
+    "rotulo": "Hacker News: 1.156 pontos"
+   },
+   {
+    "fonte": "mercado",
+    "termo": "bitcoin",
+    "nome": "Bitcoin",
+    "mercado": "global",
+    "valor": 7.6,
+    "ticker": "BTC-USD",
+    "direcao": "baixa",
+    "rotulo": "Bitcoin −26,9% em 3 pregões (z −7,6)",
+    "manchete": "Bitcoin −26,9% em 3 pregões (−5,2% no último): movimento 7,6 vezes maior que a oscilação normal de 30 dias",
+    "pontos": 4,
+    "dia": "2026-12-05",
+    "var3": -26.92,
+    "z3": -7.57
+   },
+   {
+    "fonte": "mercado",
+    "termo": "ether",
+    "nome": "Ether",
+    "mercado": "global",
+    "valor": 3.6,
+    "ticker": "ETH-USD",
+    "direcao": "baixa",
+    "rotulo": "Ether −19,3% em 3 pregões (z −3,6)",
+    "manchete": "Ether −19,3% em 3 pregões (−6,0% no último): movimento 3,6 vezes maior que a oscilação normal de 30 dias",
+    "pontos": 3,
+    "dia": "2026-12-05",
+    "var3": -19.28,
+    "z3": -3.65
+   },
+   {
+    "fonte": "hn",
+    "nome": "Your Attention Costs $100k",
+    "rotulo": "Hacker News: 1.068 pontos"
+   },
+   {
+    "fonte": "hn",
+    "nome": "Making open-source models reliable research assistants for mathematicians",
+    "rotulo": "Hacker News: 656 pontos"
+   },
+   {
+    "fonte": "hn",
+    "nome": "My OpenAI Dot made a discovery without me asking",
+    "rotulo": "Hacker News: 611 pontos"
+   },
+   {
+    "fonte": "hn",
+    "nome": "Intellectual Debt After Generative AI",
+    "rotulo": "Hacker News: 587 pontos"
+   },
+   {
+    "fonte": "hn",
+    "nome": "OpenSSH: \"switch default key type generated to ECDSA NISTP384\"",
+    "rotulo": "Hacker News: 567 pontos"
+   },
+   {
+    "fonte": "hn",
+    "nome": "Owls in Towels",
+    "rotulo": "Hacker News: 544 pontos"
+   }
+  ],
+  "abertos": [
+   {
+    "id": 675,
+    "titulo": "Possível anúncio novo da OpenAI com Sam Altman em alta",
+    "categoria": "tecnologia",
+    "efeitos": [
+     {
+      "card": "Chips e memória",
+      "efeito": "aumento de pedidos de hardware para suportar modelo avançado",
+      "direcao": "alta"
+     },
+     {
+      "ativo": "NASDAQ:NVDA",
+      "efeito": "vendas de GPUs impulsionadas pelo hype da OpenAI",
+      "direcao": "alta"
+     },
+     {
+      "ativo": "NASDAQ:AMD",
+      "efeito": "processadores de data center beneficiados",
+      "direcao": "alta"
+     }
+    ],
+    "estado": "verificando"
+   },
+   {
+    "id": 676,
+    "titulo": "Novo modelo de IA que gera vídeo completo",
+    "categoria": "tecnologia",
+    "efeitos": [
+     {
+      "card": "IA e tecnologia",
+      "efeito": "Redução dos custos de produção eleva a margem das agências de publicidade.",
+      "direcao": "alta"
+     },
+     {
+      "card": "Chips e memória",
+      "efeito": "Aumento da demanda por GPUs eleva o preço das placas Nvidia.",
+      "direcao": "alta"
+     }
+    ],
+    "estado": "fenomeno"
+   },
+   {
+    "id": 677,
+    "titulo": "Grande terremoto na região costeira do Chile",
+    "categoria": "catastrofe",
+    "efeitos": [
+     {
+      "ativo": "COMEX:Copper",
+      "efeito": "preço do cobre sobe com oferta reduzida",
+      "direcao": "alta"
+     },
+     {
+      "ativo": "NASDAQ:NVDA",
+      "efeito": "custo de cobre impacta produção de chips",
+      "direcao": "incerta"
+     }
+    ],
+    "estado": "verificando"
+   },
+   {
+    "id": 928,
+    "titulo": "Lançamento de modelo europeu aberto de IA avançada",
+    "categoria": "tecnologia",
+    "efeitos": [
+     {
+      "card": "IA e tecnologia",
+      "efeito": "aumento da adoção eleva receitas de empresas de IA",
+      "direcao": "alta"
+     },
+     {
+      "card": "Chips e memória",
+      "efeito": "mais demanda por GPUs e módulos de memória",
+      "direcao": "alta"
+     },
+     {
+      "ativo": "NASDAQ:NVDA",
+      "efeito": "vendas de GPUs impulsionadas pela adoção de IA",
+      "direcao": "alta"
+     },
+     {
+      "ativo": "NASDAQ:AMD",
+      "efeito": "aumento de pedidos de processadores para IA",
+      "direcao": "alta"
+     },
+     {
+      "ativo": "NYSE:INTC",
+      "efeito": "pressão positiva sobre chips de memória",
+      "direcao": "alta"
+     }
+    ],
+    "estado": "verificando"
+   },
+   {
+    "id": 929,
+    "titulo": "Cloudflare anuncia rede pós‑quantum para 2027",
+    "categoria": "tecnologia",
+    "efeitos": [
+     {
+      "card": "IA e tecnologia",
+      "efeito": "custos adicionais podem reduzir margens de empresas de IA",
+      "direcao": "incerta"
+     },
+     {
+      "ativo": "NASDAQ:NVDA",
+      "efeito": "chips de segurança podem gerar nova demanda",
+      "direcao": "incerta"
+     }
+    ],
+    "estado": "verificando"
+   },
+   {
+    "id": 930,
+    "titulo": "Rex, assistente de IA, disponibilizado ao público",
+    "categoria": "tecnologia",
+    "efeitos": [
+     {
+      "card": "IA e tecnologia",
+      "efeito": "expansão de uso de IA eleva receitas de provedores de infraestrutura",
+      "direcao": "alta"
+     },
+     {
+      "ativo": "NASDAQ:MSFT",
+      "efeito": "serviços de nuvem Azure recebem mais carga de IA",
+      "direcao": "alta"
+     },
+     {
+      "ativo": "NASDAQ:NVDA",
+      "efeito": "vendas de GPUs para clientes de PMEs aumentam",
+      "direcao": "alta"
+     }
+    ],
+    "estado": "verificando"
+   },
+   {
+    "id": 931,
+    "titulo": "Lançamento do modelo Qwen4‑35B‑A3B, IA avançada de código aberto",
+    "categoria": "tecnologia",
+    "efeitos": [
+     {
+      "card": "Chips e memória",
+      "efeito": "necessidade de mais GPUs e módulos de memória para treinamento",
+      "direcao": "alta"
+     },
+     {
+      "ativo": "NASDAQ:NVDA",
+      "efeito": "vendas de GPUs impulsionadas pelo modelo chinês",
+      "direcao": "alta"
+     },
+     {
+      "ativo": "NASDAQ:AMD",
+      "efeito": "processadores de data center ganham demanda",
+      "direcao": "alta"
+     }
+    ],
+    "estado": "verificando"
+   }
+  ],
+  "alvo": 1
+ },
+ "foco": {
+  "fenomeno": {
+   "titulo": "Declaração conjunta Anthropic e OpenAI sobre fraquezas na criptografia",
+   "categoria": "tecnologia",
+   "resumo": "Anthropic e OpenAI confirmam que modelos internos acharam fraquezas na criptografia usada na internet; dizem que não há ameaça imediata.",
+   "cadeia": "",
+   "efeitos": []
+  },
+  "noticias": [
+   {
+    "n": 1,
+    "titulo": "Anthropic Finds Cryptography Weaknesses With No Immediate Threat",
+    "fonte": "Yahoo Finance",
+    "em": "2026-11-30"
+   },
+   {
+    "n": 2,
+    "titulo": "Anthropic has found a theoretical way to crack advanced encryption",
+    "fonte": "NPR",
+    "em": "2026-11-30"
+   },
+   {
+    "n": 3,
+    "titulo": "Anthropic says it has cracked form of advanced data protection encryption",
+    "fonte": "The Guardian",
+    "em": "2026-11-30"
+   },
+   {
+    "n": 4,
+    "titulo": "OpenAI warns an AI encryption breakthrough could melt the internet as Anthropic's models find a theoretical weakness",
+    "fonte": "The Decoder",
+    "em": "2026-12-01"
+   },
+   {
+    "n": 5,
+    "titulo": "Anthropic, others support US post-quantum encryption guidance",
+    "fonte": "Reuters",
+    "em": "2026-12-03"
+   },
+   {
+    "n": 6,
+    "titulo": "‘No longer a drill’: OpenAI, Anthropic and Microsoft call for urgent switch to advanced encryption",
+    "fonte": "The Guardian",
+    "em": "2026-12-03"
+   },
+   {
+    "n": 7,
+    "titulo": "Amazon, Apple, OpenAI, Anthropic, and other top AI, tech companies urge move to stronger encryption",
+    "fonte": "Fortune",
+    "em": "2026-12-03"
+   },
+   {
+    "n": 8,
+    "titulo": "'Do not ignore this’: Tech giants urge post-quantum encryption after NSA cybersecurity warning",
+    "fonte": "CNBC",
+    "em": "2026-12-03"
+   },
+   {
+    "n": 9,
+    "titulo": "Anthropic, OpenAI, and others push for urgent upgrade to advanced encryption",
+    "fonte": "The Verge",
+    "em": "2026-12-03"
+   },
+   {
+    "n": 10,
+    "titulo": "OpenAI, Anthropic, Google and Apple warn world to adopt advanced encryption as AI advances: ‘Do not ignore this’",
+    "fonte": "New York Post",
+    "em": "2026-12-03"
+   },
+   {
+    "n": 11,
+    "titulo": "NSA asked OpenAI and Anthropic to pause crypto research after undisclosed breakthroughs",
+    "fonte": "MLQ.ai",
+    "em": "2026-12-03"
+   },
+   {
+    "n": 12,
+    "titulo": "Your Coins Are Fine? OpenAI and Anthropic Haven’t Broken RSA Encryption: Report",
+    "fonte": "Decrypt",
+    "em": "2026-12-03"
+   },
+   {
+    "n": 13,
+    "titulo": "NSA Asks AI Labs to Please Stop Trying to Break Cryptography",
+    "fonte": "Gizmodo",
+    "em": "2026-12-04"
+   },
+   {
+    "n": 14,
+    "titulo": "Private OpenAI, Anthropic Findings Sparked NSA’s Cryptography Alarm, Report Says",
+    "fonte": "The Information",
+    "em": "2026-12-04"
+   },
+   {
+    "n": 15,
+    "titulo": "NSA and Big Tech sound alarm over AI threat to encryption",
+    "fonte": "Reuters",
+    "em": "2026-12-04"
+   },
+   {
+    "n": 16,
+    "titulo": "Joint statement from OpenAI and Anthropic on recent advances in cryptography",
+    "fonte": "OpenAI",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 17,
+    "titulo": "Anthropic, OpenAI to speed up migration to post-quantum cryptography",
+    "fonte": "Seeking Alpha",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 18,
+    "titulo": "Bitcoin rebounds as OpenAI, Anthropic downplay encryption threat",
+    "fonte": "CoinDesk",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 19,
+    "titulo": "Anthropic, OpenAI to Finish Post-Quantum Migration by June 2027",
+    "fonte": "Bloomberg",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 20,
+    "titulo": "Anthropic and OpenAI say they worked together to alert the government to cryptographic threats",
+    "fonte": "Business Insider",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 21,
+    "titulo": "OpenAI and Anthropic Confirm Internet Cryptography Weaknesses Found During AI Model Testing",
+    "fonte": "The Hacker News",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 22,
+    "titulo": "AI poses a threat to encryption. Don’t panic just yet.",
+    "fonte": "Politico",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 23,
+    "titulo": "Anthropic and OpenAI say they are speeding up implementation of AI safeguards",
+    "fonte": "The Guardian",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 24,
+    "titulo": "OpenAI and Anthropic Joint Statement Teases Cryptography Weaknesses",
+    "fonte": "Gizmodo",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 25,
+    "titulo": "Anthropic, OpenAI Issue Rare Joint Statement on Cryptography",
+    "fonte": "The Information",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 26,
+    "titulo": "OpenAI and Anthropic confirm cryptographic weaknesses in internet security, move post-quantum upgrade to 2027",
+    "fonte": "CTech",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 27,
+    "titulo": "Anthropic, OpenAI confirm flaws in cryptography securing the internet",
+    "fonte": "BleepingComputer",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 28,
+    "titulo": "OpenAI And Anthropic Confirm Their Models Found Weaknesses In The Internet's Encryption",
+    "fonte": "Engadget",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 29,
+    "titulo": "Anthropic, OpenAI Say AI-Found Encryption Flaws Pose No Immediate Threat",
+    "fonte": "Bitcoin Magazine",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 30,
+    "titulo": "OpenAI and Anthropic found ‘weaknesses’ in internet cryptography",
+    "fonte": "The Verge",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 31,
+    "titulo": "OpenAI and Anthropic say newfound cryptography vulnerabilities ‘aren’t an immediate threat’",
+    "fonte": "TechCrunch",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 32,
+    "titulo": "\"The world is not ending\": U.S., AI labs coordinate to quell encryption fears",
+    "fonte": "Axios",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 33,
+    "titulo": "OpenAI and Anthropic say their discovery prompted US encryption warning",
+    "fonte": "BBC",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 34,
+    "titulo": "AI models from Anthropic and OpenAI found weaknesses in some of the ways data is protected online",
+    "fonte": "AP News",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 35,
+    "titulo": "Anthropic and OpenAI Tighten Access to Research After Encryption Threat",
+    "fonte": "WSJ",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 36,
+    "titulo": "OpenAI, Anthropic say their AI models found weaknesses in internet cryptography as Binance, River move coins",
+    "fonte": "The Block",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 37,
+    "titulo": "Anthropic and OpenAI speed up plans for new security to 2027 ‘from several years out’",
+    "fonte": "Fortune",
+    "em": "2026-12-05"
+   },
+   {
+    "n": 38,
+    "titulo": "World in Brief: OpenAI and Anthropic restrict encryption research; US Army completes execution by firing squad",
+    "fonte": "The Economist",
+    "em": "2026-12-06"
+   }
+  ]
+ }
+}

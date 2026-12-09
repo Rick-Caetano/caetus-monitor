@@ -1,0 +1,40 @@
+name: mercado
+
+# Leitura do mercado, 2 vezes por dia (docs/PLANO-F5-ANALISTA.md §1, decisão do dono em 08/12).
+# Dias úteis 12h30 e 16h30 de Brasília: 1 a 2 h depois da abertura e pouco antes do fechamento.
+# Sábado e domingo 12h30, só cripto (a bolsa está fechada). Sem IA e sem chave: só o Yahoo e o banco.
+# Movimento fora do normal vira sinal da fonte "mercado" na tabela mercado. Quem o usa é a rodada
+# de fenômenos do radar-noticias (minuto 17 das horas pares UTC), 47 min depois de cada leitura:
+# assim não há duas rodadas de fenômenos ao mesmo tempo nem minutos de Actions gastos à toa.
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '30 15 * * 1-5'   # 12h30 em Brasília (UTC-3)
+    - cron: '30 19 * * 1-5'   # 16h30 em Brasília
+    - cron: '30 15 * * 0,6'   # fim de semana, só cripto
+
+concurrency:
+  group: mercado
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Aplica migrações pendentes
+        run: python free-tier-watch/banco.py migrar
+
+      - name: Lê o mercado
+        run: python free-tier-watch/mercado.py

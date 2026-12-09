@@ -1,0 +1,74 @@
+name: radar-noticias
+
+# Radares de interesse e evento e detector de fenômenos (docs/PLANO-F3.md, docs/PLANO-F3B-FENOMENOS.md).
+# A cada 2 horas: coleta notícias dos radares (coletar.py) e depois lê os sinais de atenção
+# (Google Trends, X, Bluesky, Hacker News) e decide o que é fenômeno (fenomenos.py).
+# Segunda 07:00 (Brasília): newsletter semanal com os fenômenos e o que está em verificação (semanal.py).
+# Aviso imediato de fenômeno só sai com a variável FENOMENO_AVISO = 1 no repositório (ligada em 23/10).
+# Todas as chaves vêm do cofre do painel (COFRE_CHAVE); no GitHub só o banco e a senha-mestra.
+# A semanal tem trava de 3 dias, então disparo repetido não manda e-mail duas vezes.
+on:
+  workflow_dispatch:
+    inputs:
+      tarefa:
+        description: 'O que rodar'
+        type: choice
+        options: [coletar, fenomenos, semanal, semanal-teste]
+        default: coletar
+  schedule:
+    - cron: '17 */2 * * *'   # coleta, minuto quebrado para fugir do pico do GitHub
+    - cron: '0 10 * * 1'     # semanal: segunda 07:00 em Brasília (UTC-3)
+
+concurrency:
+  group: radar-noticias
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rodar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # Chaves: todas no cofre do painel (passo "Carrega as chaves do cofre", via $GITHUB_ENV).
+      # No GitHub só ficam o banco e a senha-mestra. Banco fora do ar = rodada falha e o
+      # Healthchecks avisa por conta própria que o ping não chegou.
+      COFRE_CHAVE: ${{ secrets.COFRE_CHAVE }}
+      TAREFA: ${{ github.event.schedule == '0 10 * * 1' && 'semanal' || inputs.tarefa || 'coletar' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Aplica migrações pendentes
+        run: python free-tier-watch/banco.py migrar
+
+      - name: Carrega as chaves do cofre
+        if: env.DATABASE_URL != '' && env.COFRE_CHAVE != ''
+        run: python free-tier-watch/cofre.py exportar --github
+
+      - name: Coleta notícias
+        if: env.TAREFA == 'coletar'
+        run: python free-tier-watch/coletar.py
+
+      - name: Detecta fenômenos
+        if: env.TAREFA == 'coletar' || env.TAREFA == 'fenomenos'
+        env:
+          AVISO_EMAIL_DE: ${{ secrets.AVISO_EMAIL_DE }}
+          AVISO_EMAIL_PARA: ${{ secrets.AVISO_EMAIL_PARA }}
+          RESUMO_IA_PROVEDOR: ${{ vars.RESUMO_IA_PROVEDOR }}
+          RESUMO_IA_MODELO: ${{ vars.RESUMO_IA_MODELO }}
+        run: python free-tier-watch/fenomenos.py ${{ vars.FENOMENO_AVISO == '1' && '--avisar' || '' }}
+
+      - name: Manda a newsletter semanal
+        if: startsWith(env.TAREFA, 'semanal')
+        env:
+          AVISO_EMAIL_DE: ${{ secrets.AVISO_EMAIL_DE }}
+          AVISO_EMAIL_PARA: ${{ secrets.AVISO_EMAIL_PARA }}
+          RESUMO_IA_PROVEDOR: ${{ vars.RESUMO_IA_PROVEDOR }}
+          RESUMO_IA_MODELO: ${{ vars.RESUMO_IA_MODELO }}
+        run: python free-tier-watch/semanal.py ${{ env.TAREFA == 'semanal-teste' && '--teste' || '' }}

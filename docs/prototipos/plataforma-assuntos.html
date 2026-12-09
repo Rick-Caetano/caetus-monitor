@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caetus Monitor · Protótipo da plataforma de Assuntos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* Tokens iguais aos do painel (web/app/globals.css; docs/DESIGN-NEWSLETTER.md §7). Nunca cor solta. */
+:root {
+  --fundo: #e9edf0;
+  --superficie: #f7f9fa;
+  --superficie-2: #dfe5ea;
+  --tinta: #14212b;
+  --tinta-suave: #4b5a66;
+  --linha: #cbd3da;
+  --grade: #d6dde3;
+  --marca: #1e4e79;
+  --marca-tinta: #ffffff;
+  --piora: #b23a48;
+  --piora-fundo: #f3dde0;
+  --melhora: #2f7d6d;
+  --alerta: #b97a12;
+  --alerta-fundo: #f6e3bf;
+  --neutro: #6b7a86;
+  --sombra: 0 1px 2px rgb(20 33 43 / 0.08), 0 4px 14px rgb(20 33 43 / 0.06);
+  --f-titulo: "Bricolage Grotesque", system-ui, sans-serif;
+  --f-texto: "Source Sans 3", system-ui, sans-serif;
+  --f-numero: "JetBrains Mono", ui-monospace, monospace;
+  --raio: 14px;
+  --pena: 2.4s;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #0f171d;
+    --superficie: #172129;
+    --superficie-2: #22303a;
+    --tinta: #e4eaee;
+    --tinta-suave: #9aa8b3;
+    --linha: #2a3640;
+    --grade: #1f2b34;
+    --marca: #6fa8dc;
+    --marca-tinta: #0f171d;
+    --piora: #e06c7a;
+    --piora-fundo: #3a1f25;
+    --melhora: #5bb6a2;
+    --alerta: #f0b95a;
+    --alerta-fundo: #3a2e17;
+    --neutro: #8996a1;
+    --sombra: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 18px rgb(0 0 0 / 0.25);
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scrollbar-color: var(--neutro) var(--fundo); }
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--tinta);
+  font-family: var(--f-texto);
+  font-size: 17px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: color-mix(in srgb, var(--marca) 28%, transparent); color: var(--tinta); }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--marca) 70%, transparent); outline-offset: 2px; border-radius: 6px; }
+a { color: var(--marca); text-underline-offset: 3px; }
+/* número dentro do texto: a fonte do texto, com algarismos tabulares; mono só nas medidas dos traços */
+.num { font-variant-numeric: tabular-nums; }
+figcaption .num { font-family: var(--f-numero); font-size: 12px; letter-spacing: -0.01em; }
+.icone { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- moldura do protótipo ---------- */
+.proto {
+  max-width: 1120px; margin: 0 auto; padding: 18px 20px 0;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px;
+}
+.proto-nome { display: flex; flex-direction: column; gap: 2px; }
+.proto-nome strong { font-family: var(--f-titulo); font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.proto-nome span { color: var(--tinta-suave); font-size: 14px; }
+.abas { display: flex; gap: 4px; padding: 4px; background: var(--superficie-2); border-radius: 12px; overflow-x: auto; max-width: 100%; }
+.aba {
+  font: 600 15px/1 var(--f-texto); color: var(--tinta-suave); background: transparent; border: 0;
+  min-height: 40px; padding: 0 14px; border-radius: 9px; cursor: pointer; white-space: nowrap;
+}
+.aba:hover { color: var(--tinta); }
+.aba[aria-selected="true"] { background: var(--superficie); color: var(--tinta); box-shadow: var(--sombra); }
+
+main { max-width: 1120px; margin: 0 auto; padding: 8px 20px 96px; }
+.vista[hidden] { display: none; }
+
+.topo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; margin: 28px 0 20px; }
+.topo h1 { font-family: var(--f-titulo); font-size: clamp(32px, 5vw, 44px); line-height: 1; letter-spacing: -0.03em; font-weight: 750; margin: 0; }
+.topo p { margin: 10px 0 0; color: var(--tinta-suave); max-width: 60ch; }
+.topo h1:focus { outline: none; }
+
+/* ---------- botões ---------- */
+.btn, .primario {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 16px; border-radius: 12px; cursor: pointer;
+  font: 600 15px/1.1 var(--f-texto); text-decoration: none; white-space: nowrap;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out;
+}
+.btn { background: transparent; color: var(--tinta); border: 1px solid var(--linha); }
+.btn:hover { border-color: var(--neutro); background: var(--superficie); }
+.primario { background: var(--marca); color: var(--marca-tinta); border: 1px solid var(--marca); }
+.primario:hover { background: color-mix(in srgb, var(--marca) 86%, var(--tinta)); }
+.primario:disabled, .btn:disabled { cursor: not-allowed; background: var(--superficie-2); border-color: var(--superficie-2); color: var(--tinta-suave); }
+.primario .icone, .btn .icone { width: 18px; height: 18px; }
+
+/* ---------- dias limpos: régua de 60 marcas ---------- */
+.limpos { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 16px; padding: 14px 0 18px; }
+.limpos-n { font-family: var(--f-titulo); font-weight: 650; font-size: 17px; }
+.limpos-n b { font-weight: 750; font-size: 20px; font-variant-numeric: tabular-nums; }
+.regua { width: 100%; height: 16px; display: block; }
+.regua line { stroke: var(--linha); stroke-width: 1.5; }
+.regua line.dez { stroke: var(--neutro); }
+.regua line.feito { stroke: var(--melhora); }
+.limpos-nota { grid-column: 1 / -1; margin: 0; color: var(--tinta-suave); font-size: 15px; }
+
+/* ---------- a mesa de estações ---------- */
+.mesa { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--linha); }
+.estacao {
+  display: grid; grid-template-columns: minmax(230px, 0.95fr) minmax(0, 2.1fr) 208px;
+  gap: 18px 32px; padding: 26px 0; border-top: 1px solid var(--linha); align-items: start;
+}
+.est-id h2 { font-family: var(--f-titulo); font-size: 23px; line-height: 1.1; letter-spacing: -0.015em; font-weight: 700; margin: 0; }
+.frase { margin: 8px 0 12px; color: var(--tinta-suave); font-style: italic; max-width: 42ch; }
+.vigias { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 15px; color: var(--tinta-suave); }
+.vigias li { display: flex; align-items: center; gap: 8px; }
+.vigias .icone { width: 16px; height: 16px; color: var(--neutro); }
+
+.traco { position: relative; margin: 0; padding: 0; }
+.traco:has(.marco) { padding-top: 22px; }
+.traco svg.papel { display: block; width: 100%; height: 76px; overflow: visible; }
+.traco.parado-papel svg.papel { height: 20px; }
+.papel .base { stroke: var(--linha); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.papel .grade { stroke: var(--grade); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.papel .linha { fill: none; stroke: var(--tinta); stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.papel .faixa { fill: var(--piora); opacity: 0.12; }
+.papel .evento { stroke: var(--piora); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.papel .semana { stroke: var(--neutro); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.papel .parado { stroke: var(--neutro); stroke-width: 1.5; stroke-dasharray: 3 5; vector-effect: non-scaling-stroke; }
+.marco {
+  position: absolute; top: 0; left: var(--x); transform: translateX(calc(-100% + 1px));
+  padding-right: 7px; font-family: var(--f-numero); font-size: 12px; line-height: 18px; color: var(--piora); white-space: nowrap;
+}
+.marco b { font-family: var(--f-texto); font-weight: 700; font-size: 13px; }
+.traco figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 6px; font-size: 13px; color: var(--tinta-suave); }
+.traco figcaption span:nth-child(2) { text-align: center; }
+.traco figcaption .num { font-size: 12px; }
+
+.est-estado { display: flex; flex-direction: column; gap: 10px; }
+.estado { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; font-size: 15px; }
+.estado .icone { width: 18px; height: 18px; color: var(--melhora); }
+.ultimo { margin: 0; font-size: 15px; color: var(--tinta-suave); }
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.acoes .btn { min-height: 40px; padding: 0 12px; font-size: 14px; }
+
+/* estação com fonte quebrada: o instrumento avisa, os outros seguem */
+.falha {
+  display: flex; gap: 10px; align-items: flex-start; margin: 10px 0 0; padding: 12px 14px;
+  background: var(--alerta-fundo); border-radius: 10px; font-size: 15px; color: var(--tinta);
+}
+.falha .icone { color: var(--alerta); margin-top: 1px; }
+.estacao[data-estado="falha"] .estado .icone { color: var(--alerta); }
+
+/* estação pausada: papel parado */
+.estacao[data-estado="pausada"] .est-id h2,
+.estacao[data-estado="pausada"] .frase { color: var(--tinta-suave); }
+.estacao[data-estado="pausada"] .estado .icone { color: var(--neutro); }
+.estacao[data-estado="pausada"] .papel .linha { stroke: var(--neutro); opacity: 0.45; }
+
+/* ---------- novo assunto ---------- */
+.passos { list-style: none; margin: 0; padding: 0; max-width: 760px; }
+.passo { padding: 26px 0; border-top: 1px solid var(--linha); }
+.passo[hidden] { display: none; }
+.passo h2 { font-family: var(--f-titulo); font-size: 24px; line-height: 1.15; letter-spacing: -0.015em; font-weight: 700; margin: 0 0 12px; }
+.passo h3 { font-family: var(--f-titulo); font-size: 18px; font-weight: 650; margin: 22px 0 10px; }
+.campo { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; font-weight: 600; font-size: 15px; }
+textarea, input[type="text"] {
+  width: 100%; font: 400 17px/1.45 var(--f-texto); color: var(--tinta); caret-color: var(--marca);
+  background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; padding: 12px 14px;
+}
+textarea:focus, input[type="text"]:focus { border-color: var(--marca); outline: 3px solid color-mix(in srgb, var(--marca) 25%, transparent); outline-offset: 0; }
+textarea::placeholder, input::placeholder { color: var(--tinta-suave); }
+textarea { resize: vertical; }
+.ajuda { margin: 8px 0 16px; font-size: 15px; color: var(--tinta-suave); }
+
+.esqueleto { display: flex; flex-direction: column; gap: 10px; }
+.esqueleto .barra { height: 16px; border-radius: 6px; background: var(--superficie-2); }
+.esqueleto .barra:nth-child(2) { width: 82%; }
+.esqueleto .barra:nth-child(3) { width: 64%; }
+.esqueleto p { margin: 6px 0 0; font-size: 15px; color: var(--tinta-suave); }
+
+.vigias-ficha { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--linha); }
+.vigias-ficha li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--linha); }
+.vigias-ficha .icone { width: 20px; height: 20px; color: var(--neutro); margin-top: 2px; }
+.vigias-ficha b { font-weight: 600; }
+.vigias-ficha small { display: block; font-size: 14px; color: var(--tinta-suave); }
+.vigias-ficha .teste { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.vigias-ficha .teste .icone { width: 15px; height: 15px; margin: 0; color: var(--melhora); }
+.vigias-ficha .teste.aviso .icone { color: var(--alerta); }
+.tirar { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--tinta-suave); cursor: pointer; }
+.tirar:hover { background: var(--superficie-2); color: var(--tinta); }
+.falar { margin-top: 18px; }
+.falar .linha-form { display: flex; gap: 8px; }
+.falar .linha-form input { flex: 1; min-width: 0; }
+.ajuste-feito { margin: 8px 0 0; font-size: 15px; color: var(--tinta-suave); min-height: 1.45em; }
+
+.intens { border: 0; margin: 0 0 18px; padding: 0; display: grid; gap: 8px; }
+.intens legend { padding: 0; }
+.opcao { display: grid; grid-template-columns: 22px 1fr; gap: 2px 12px; align-items: start; padding: 12px 14px; border: 1px solid var(--linha); border-radius: 12px; background: var(--superficie); cursor: pointer; }
+.opcao:has(input:checked) { border-color: var(--marca); box-shadow: inset 0 0 0 1px var(--marca); }
+.opcao input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--marca); }
+.opcao b { font-weight: 600; }
+.opcao small { grid-column: 2; font-size: 15px; color: var(--tinta-suave); }
+
+.previa-conta { margin: 0 0 6px; font-size: 19px; }
+.previa-conta b { font-weight: 700; }
+.traco.grande { padding-top: 24px; padding-bottom: 22px; }
+.traco.grande svg.papel { height: 112px; }
+.semana-rotulo {
+  position: absolute; bottom: 0; left: var(--x); transform: translateX(-50%);
+  font-family: var(--f-numero); font-size: 12px; color: var(--tinta-suave); white-space: nowrap;
+}
+.previa-assunto { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 18px; padding: 14px 16px; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; }
+.previa-assunto > .icone { color: var(--piora); }
+.previa-assunto div { flex: 1 1 260px; min-width: 0; }
+.previa-assunto small { display: block; font-size: 14px; color: var(--tinta-suave); }
+.previa-assunto strong { font-weight: 700; }
+
+.salvar-barra { max-width: 760px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 22px 0 0; border-top: 1px solid var(--linha); }
+.salvar-barra p { margin: 0; font-size: 15px; color: var(--tinta-suave); }
+.salvar-barra .salvo { color: var(--tinta); font-weight: 600; }
+
+/* o único momento animado: a pena percorre os 30 dias e as marcas aparecem quando ela passa */
+@media (prefers-reduced-motion: no-preference) {
+  .registrando .papel .desenho { animation: pena var(--pena) linear both; }
+  .registrando .aparece { animation: aparece 320ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--em) * var(--pena)); }
+}
+@keyframes pena { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes aparece { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.marco.aparece { transform: translateX(calc(-100% + 1px)); }
+@keyframes aparece-marco { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .registrando .marco.aparece, .registrando .semana-rotulo.aparece { animation-name: aparece-marco; }
+}
+
+/* ---------- o e-mail ---------- */
+.versao { border: 0; margin: 0; padding: 4px; display: flex; gap: 4px; background: var(--superficie-2); border-radius: 12px; }
+.versao legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.versao label { position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 9px; font-weight: 600; font-size: 15px; color: var(--tinta-suave); cursor: pointer; }
+.versao input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.versao label:has(input:checked) { background: var(--superficie); color: var(--tinta); box-shadow: var(--sombra); }
+.versao label:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--marca) 70%, transparent); outline-offset: 2px; }
+
+.email { max-width: 720px; background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); box-shadow: var(--sombra); overflow: hidden; }
+.email-cab { padding: 16px 22px; border-bottom: 1px solid var(--linha); }
+.email-cab dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 15px; }
+.email-cab dt { color: var(--tinta-suave); }
+.email-cab dd { margin: 0; }
+.email-assunto { font-weight: 700; }
+.email-corpo { padding: 8px 22px 22px; }
+.email-corpo .traco svg.papel { height: 84px; }
+.tres { margin: 18px 0 0; }
+.tres dt { font-family: var(--f-titulo); font-weight: 700; font-size: 17px; margin-top: 16px; }
+.tres dt:first-child { margin-top: 0; }
+.tres dd { margin: 4px 0 0; max-width: 64ch; }
+.email h2 { font-family: var(--f-titulo); font-size: 19px; font-weight: 700; letter-spacing: -0.01em; margin: 26px 0 10px; }
+.teses { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.teses li { padding: 14px 16px; background: var(--fundo); border-radius: 12px; }
+.teses p { margin: 0; }
+.teses dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 10px 0 0; font-size: 15px; }
+.teses dt { font-weight: 700; }
+.teses dd { margin: 0; color: var(--tinta-suave); }
+.nota-desenho { margin: 12px 0 0; padding: 10px 14px; border: 1px dashed var(--neutro); border-radius: 10px; font-size: 15px; color: var(--tinta-suave); }
+.hipotese { display: flex; gap: 10px; align-items: flex-start; margin: 22px 0 0; font-size: 15px; color: var(--tinta-suave); }
+.hipotese .icone { color: var(--alerta); width: 18px; height: 18px; margin-top: 2px; }
+.detalhe { margin-top: 18px; border-top: 1px solid var(--linha); padding-top: 12px; }
+.detalhe summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; color: var(--marca); }
+.cadeia { margin: 8px 0 14px; }
+.noticias { margin: 0; padding-left: 22px; display: grid; gap: 6px; font-size: 15px; }
+.noticias span { color: var(--tinta-suave); }
+.email-pe { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--linha); }
+.email-pe p { margin: 0; font-size: 15px; color: var(--tinta-suave); }
+
+/* ---------- celular ---------- */
+@media (max-width: 860px) {
+  /* celular: o traço sobe para logo depois da frase; as vigias vêm depois dele */
+  .estacao { grid-template-columns: 1fr; gap: 12px; padding: 22px 0; }
+  .est-id { display: contents; }
+  .est-id h2 { order: 1; }
+  .frase { order: 2; margin: 0; }
+  .estacao > :not(.est-id):not(.est-estado) { order: 3; margin-top: 4px; }
+  .vigias { order: 4; }
+  .est-estado { order: 5; }
+  .est-estado { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .est-estado .acoes { width: 100%; }
+}
+@media (max-width: 560px) {
+  .proto { padding: 14px 16px 0; }
+  main { padding: 4px 16px 80px; }
+  .topo { margin: 20px 0 14px; }
+  .topo .primario { width: 100%; }
+  .limpos { grid-template-columns: 1fr; }
+  .falar .linha-form { flex-direction: column; }
+  .email-cab, .email-corpo { padding-left: 16px; padding-right: 16px; }
+  .salvar-barra .primario { width: 100%; }
+}
+</style>
+</head>
+<body>
+<!--
+THESIS: cada Assunto é uma estação de escuta numa mesa só, com o próprio traço real dos últimos 30 dias; recusa a lista de configurações com chaves liga/desliga e a grade de cartões iguais.
+OWN-WORLD: sala de monitoramento, névoa #E9EDF0 e tinta #14212B; carmim para o que piora, verde petróleo para o que está são, âmbar para instrumento com defeito; linhas finas separando estações como tambores de sismógrafo empilhados; Bricolage nos títulos, Source Sans no texto, JetBrains Mono só em números e datas.
+STORY: o dono vê o que está sendo escutado e como cada assunto se mexeu, escreve um assunto novo numa frase, vê os 30 dias de e-mail que ele teria gerado e só então salva.
+FIRST VIEWPORT: "Assuntos" à esquerda e "Novo assunto" à direita; a régua de dias limpos; a estação do Bitcoin com o traço na largura toda e o alerta de 05/12 em carmim.
+FORM: mesa de estações (console de instrumentos empilhados), direção sorteada; seed 0258be1d.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+-->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-serie" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></symbol>
+  <symbol id="i-tema" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></symbol>
+  <symbol id="i-pagina" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+  <symbol id="i-agenda" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></symbol>
+  <symbol id="i-escuta" viewBox="0 0 24 24"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></symbol>
+  <symbol id="i-pausa" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-email" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+  <symbol id="i-editar" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="i-silencio" viewBox="0 0 24 24"><path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"/><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/></symbol>
+  <symbol id="i-seta" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+</svg>
+
+<header class="proto">
+  <div class="proto-nome">
+    <strong>Caetus Monitor</strong>
+    <span>Protótipo da plataforma de Assuntos. Desenho para decisão: nada aqui está implementado. Traços com preços reais de 10/11 a 09/12.</span>
+  </div>
+  <div class="abas" role="tablist" aria-label="Telas do protótipo">
+    <button class="aba" role="tab" id="aba-assuntos" aria-selected="true" aria-controls="v-assuntos">Assuntos</button>
+    <button class="aba" role="tab" id="aba-novo" aria-selected="false" aria-controls="v-novo" tabindex="-1">Novo assunto</button>
+    <button class="aba" role="tab" id="aba-email" aria-selected="false" aria-controls="v-email" tabindex="-1">E-mail de 05/12</button>
+  </div>
+</header>
+
+<main>
+<!-- ======================= ASSUNTOS ======================= -->
+<section class="vista" id="v-assuntos" role="tabpanel" aria-labelledby="aba-assuntos">
+  <div class="topo">
+    <div>
+      <h1 tabindex="-1">Assuntos</h1>
+      <p>Quatro estações na mesa. O e-mail só chega quando uma delas registra algo que importa para você.</p>
+    </div>
+    <button class="primario" data-ir="novo"><svg class="icone" aria-hidden="true"><use href="#i-plus"/></svg>Novo assunto</button>
+  </div>
+
+  <div class="limpos">
+    <span class="limpos-n"><b>0</b> de 60 dias limpos</span>
+    <svg class="regua" id="regua" viewBox="0 0 600 16" preserveAspectRatio="none" role="img" aria-label="Régua de 60 dias, nenhum dia limpo ainda"></svg>
+    <p class="limpos-nota">A contagem começa quando a nova análise entrar no ar. Monitor cego por mais de 12 h, alarme falso ou surpresa zeram a régua. Com 60 dias limpos, o piloto com 3 pessoas pode começar.</p>
+  </div>
+
+  <ul class="mesa">
+    <li class="estacao" data-estado="escutando">
+      <div class="est-id">
+        <h2>Meu Bitcoin</h2>
+        <p class="frase">"Tenho Bitcoin e quero saber quando algo ameaça a segurança dele"</p>
+        <ul class="vigias" aria-label="O que esta estação escuta">
+          <li><svg class="icone" aria-hidden="true"><use href="#i-serie"/></svg>Preço do Bitcoin</li>
+          <li><svg class="icone" aria-hidden="true"><use href="#i-tema"/></svg>Criptografia quebrada, computação quântica</li>
+          <li><svg class="icone" aria-hidden="true"><use href="#i-tema"/></svg>Regulação de cripto</li>
+          <li><svg class="icone" aria-hidden="true"><use href="#i-agenda"/></svg>Decisões do Fed</li>
+        </ul>
+      </div>
+      <figure class="traco" role="img" aria-label="Bitcoin, variação diária de 10/11 a 09/12. Quedas de 11 e 15 por cento em 03 e 04/12; alerta em 05/12.">
+        <span class="marco" style="--x:86.2%">05/12 <b>alerta</b></span>
+        <svg class="papel" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
+          <line class="grade" x1="62.1" y1="0" x2="62.1" y2="60"/><line class="grade" x1="134.5" y1="0" x2="134.5" y2="60"/><line class="grade" x1="206.9" y1="0" x2="206.9" y2="60"/><line class="grade" x1="279.3" y1="0" x2="279.3" y2="60"/>
+          <line class="base" x1="0" y1="30" x2="300" y2="30"/>
+          <rect class="faixa" x="237.9" y="0" width="20.7" height="60"/>
+          <polyline class="linha" points="0.0,34.7 10.3,29.2 20.7,38.4 31.0,40.3 41.4,44.5 51.7,25.8 62.1,31.6 72.4,29.9 82.8,37.0 93.1,34.1 103.4,42.0 113.8,24.9 124.1,25.9 134.5,29.8 144.8,35.6 155.2,27.6 165.5,29.6 175.9,32.4 186.2,32.1 196.6,27.5 206.9,31.7 217.2,29.7 227.6,33.0 237.9,55.6 248.3,58 258.6,42.4 269.0,12.3 279.3,25.1 289.7,30.5 300.0,25.9"/>
+          <line class="evento" x1="258.6" y1="0" x2="258.6" y2="60"/>
+        </svg>
+        <figcaption><span class="num">10/11</span><span>variação diária · meia altura = 12% · linhas nas segundas</span><span class="num">09/12</span></figcaption>
+      </figure>
+      <div class="est-estado">
+        <p class="estado"><svg class="icone" aria-hidden="true"><use href="#i-escuta"/></svg><span data-rotulo>Escutando · só o grande</span></p>
+        <p class="ultimo">Último alerta: <span class="num">05/12</span></p>
+        <div class="acoes">
+          <button class="btn" data-ir="email"><svg class="icone" aria-hidden="true"><use href="#i-email"/></svg>Ver o e-mail</button>
+          <button class="btn" data-ir="novo"><svg class="icone" aria-hidden="true"><use href="#i-editar"/></svg>Editar</button>
+          <button class="btn" data-pausar><svg class="icone" aria-hidden="true"><use href="#i-pausa"/></svg><span>Pausar</span></button>
+        </div>
+      </div>
+    </li>
+
+    <li class="estacao" data-estado="escutando">
+      <div class="est-id">
+        <h2>Bolsa brasileira</h2>
+        <p class="frase">"Quero saber quando a bolsa daqui se mexe por algo que eu não vi"</p>
+        <ul class="vigias" aria-label="O que esta estação escuta">
+          <li><svg class="icone" aria-hidden="true"><use href="#i-serie"/></svg>Ibovespa</li>
+          <li><svg class="icone" aria-hidden="true"><use href="#i-serie"/></svg>Dólar em reais</li>
+          <li><svg class="icone" aria-hidden="true"><use href="#i-tema"/></svg>Juros e política fiscal no Brasil</li>
+        </ul>
+      </div>
+      <figure class="traco" role="img" aria-label="Ibovespa, variação diária de 27/10 a 08/12, sem movimento fora do normal.">
+        <svg class="papel" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
+          <line class="base" x1="0" y1="30" x2="300" y2="30"/>
+          <polyline class="linha" points="0.0,31.2 10.7,36.3 21.4,32.5 32.1,31.7 42.9,33.3 53.6,27.1 64.3,31.9 75.0,26.8 85.7,24.9 96.4,31.2 107.1,29.0 117.9,31.0 128.6,28.5 139.3,34.3 150.0,29.3 160.7,33.2 171.4,31.6 182.1,32.2 192.9,31.0 203.6,26.3 214.3,16.3 225.0,30.3 235.7,27.7 246.4,34.9 257.1,32.7 267.9,32.6 278.6,30.6 289.3,32.0 300.0,31.6"/>
+        </svg>
+        <figcaption><span class="num">27/10</span><span>variação diária · meia altura = 12%</span><span class="num">08/12</span></figcaption>
+      </figure>
+      <div class="est-estado">
+        <p class="estado"><svg class="icone" aria-hidden="true"><use href="#i-escuta"/></svg><span data-rotulo>Escutando · semanal</span></p>
+        <p class="ultimo">Nenhum alerta; entra no resumo de segunda.</p>
+        <div class="acoes">
+          <button class="btn" data-ir="novo"><svg class="icone" aria-hidden="true"><use href="#i-editar"/></svg>Editar</button>
+          <button class="btn" data-pausar><svg class="icone" aria-hidden="true"><use href="#i-pausa"/></svg><span>Pausar</span></button>
+        </div>
+      </div>
+    </li>
+
+    <li class="estacao" data-estado="falha">
+      <div class="est-id">
+        <h2>Meus serviços grátis</h2>
+        <p class="frase">"Avise se um plano grátis que eu uso mudar de limite ou sumir"</p>
+        <ul class="vigias" aria-label="O que esta estação escuta">
+          <li><svg class="icone" aria-hidden="true"><use href="#i-pagina"/></svg>Groq</li>
+          <li><svg class="icone" aria-hidden="true"><use href="#i-pagina"/></svg>OpenRouter</li>
+          <li><svg class="icone" aria-hidden="true"><use href="#i-pagina"/></svg>Mistral</li>
+          <li><svg class="icone" aria-hidden="true"><use href="#i-pagina"/></svg>Vercel</li>
+        </ul>
+      </div>
+      <div>
+        <div class="traco parado-papel" aria-hidden="true">
+          <svg class="papel" viewBox="0 0 300 60" preserveAspectRatio="none"><line class="parado" x1="0" y1="30" x2="300" y2="30"/></svg>
+        </div>
+        <p class="falha"><svg class="icone" aria-hidden="true"><use href="#i-alerta"/></svg><span>Sem leitura da OpenRouter desde 09/12: o modelo grátis que esta estação lia saiu do ar. As outras 3 fontes seguem lendo.</span></p>
+      </div>
+      <div class="est-estado">
+        <p class="estado"><svg class="icone" aria-hidden="true"><use href="#i-alerta"/></svg><span data-rotulo>Fonte com problema</span></p>
+        <p class="ultimo">3 de 4 fontes lendo.</p>
+        <div class="acoes">
+          <button class="btn" data-ir="novo"><svg class="icone" aria-hidden="true"><use href="#i-editar"/></svg>Trocar a fonte</button>
+          <button class="btn" data-pausar><svg class="icone" aria-hidden="true"><use href="#i-pausa"/></svg><span>Pausar</span></button>
+        </div>
+      </div>
+    </li>
+
+    <li class="estacao" data-estado="pausada">
+      <div class="est-id">
+        <h2>Juros no Brasil</h2>
+        <p class="frase">"Quero entender o que o Copom vai decidir antes da reunião"</p>
+        <ul class="vigias" aria-label="O que esta estação escuta">
+          <li><svg class="icone" aria-hidden="true"><use href="#i-agenda"/></svg>Reuniões do Copom</li>
+          <li><svg class="icone" aria-hidden="true"><use href="#i-tema"/></svg>Inflação e expectativas</li>
+        </ul>
+      </div>
+      <div class="traco parado-papel" aria-hidden="true">
+        <svg class="papel" viewBox="0 0 300 60" preserveAspectRatio="none"><line class="parado" x1="0" y1="30" x2="300" y2="30"/></svg>
+      </div>
+      <div class="est-estado">
+        <p class="estado"><svg class="icone" aria-hidden="true"><use href="#i-pausa"/></svg><span data-rotulo>Pausada: nada é lido nem enviado</span></p>
+        <div class="acoes">
+          <button class="btn" data-ir="novo"><svg class="icone" aria-hidden="true"><use href="#i-editar"/></svg>Editar</button>
+          <button class="btn" data-pausar><svg class="icone" aria-hidden="true"><use href="#i-play"/></svg><span>Retomar</span></button>
+        </div>
+      </div>
+    </li>
+  </ul>
+</section>
+
+<!-- ======================= NOVO ASSUNTO ======================= -->
+<section class="vista" id="v-novo" role="tabpanel" aria-labelledby="aba-novo" hidden>
+  <div class="topo">
+    <div>
+      <h1 tabindex="-1">Novo assunto</h1>
+      <p>Escreva do seu jeito. A IA monta a ficha, você confere e vê como o e-mail teria chegado nos últimos 30 dias. Só então salva.</p>
+    </div>
+  </div>
+
+  <ol class="passos">
+    <li class="passo" id="p-frase">
+      <h2 id="t-frase">O que você quer acompanhar?</h2>
+      <textarea id="frase" rows="3" aria-labelledby="t-frase" aria-describedby="frase-ajuda">Tenho Bitcoin e quero saber quando algo ameaça a segurança dele</textarea>
+      <p class="ajuda" id="frase-ajuda">Ex.: "Tenho ações de banco e quero saber o que mexe com os juros". Neste protótipo a ficha montada é sempre a do exemplo do Bitcoin, e as contagens e horários dos testes de fonte são de exemplo.</p>
+      <button class="primario" id="montar">Montar a ficha<svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg></button>
+    </li>
+
+    <li class="passo" id="p-ficha" hidden>
+      <h2>A ficha</h2>
+      <div class="esqueleto" id="esqueleto" aria-busy="true">
+        <div class="barra"></div><div class="barra"></div><div class="barra"></div>
+        <p id="esqueleto-texto" aria-live="polite">Montando a ficha…</p>
+      </div>
+      <div class="ficha" id="ficha" hidden>
+        <label class="campo">Nome<input type="text" id="nome" value="Meu Bitcoin"></label>
+        <label class="campo">Por que importa<textarea rows="2">Tenho posição em Bitcoin; me afeta tudo que ameaça a criptografia ou derruba o preço.</textarea></label>
+        <h3>O que a estação escuta</h3>
+        <ul class="vigias-ficha" id="vigias-ficha">
+          <li data-v="btc">
+            <svg class="icone" aria-hidden="true"><use href="#i-serie"/></svg>
+            <div><b>Preço do Bitcoin (BTC-USD)</b><small>Avisa quando o movimento de 3 dias sai do normal.</small><small class="teste"><svg class="icone" aria-hidden="true"><use href="#i-check"/></svg>Fonte testada: lida em 09/12 às 12h30</small></div>
+            <button class="tirar" aria-label="Tirar Preço do Bitcoin"><svg class="icone" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </li>
+          <li data-v="cripto">
+            <svg class="icone" aria-hidden="true"><use href="#i-tema"/></svg>
+            <div><b>Criptografia quebrada, computação quântica</b><small>Notícias e sinais de atenção (Google Notícias, Hacker News).</small><small class="teste"><svg class="icone" aria-hidden="true"><use href="#i-check"/></svg>Fonte testada: 38 notícias em 30 dias</small></div>
+            <button class="tirar" aria-label="Tirar Criptografia quebrada"><svg class="icone" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </li>
+          <li data-v="regulacao">
+            <svg class="icone" aria-hidden="true"><use href="#i-tema"/></svg>
+            <div><b>Regulação de cripto no Brasil e nos EUA</b><small>Notícias sobre regras novas para criptomoedas.</small><small class="teste aviso"><svg class="icone" aria-hidden="true"><use href="#i-alerta"/></svg>Só 3 notícias em 30 dias: esta pode ficar quieta</small></div>
+            <button class="tirar" aria-label="Tirar Regulação de cripto"><svg class="icone" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </li>
+          <li data-v="fed">
+            <svg class="icone" aria-hidden="true"><use href="#i-agenda"/></svg>
+            <div><b>Decisões do Fed (juros dos EUA)</b><small>Avisa antes da reunião e lê o resultado.</small><small class="teste"><svg class="icone" aria-hidden="true"><use href="#i-check"/></svg>Calendário lido</small></div>
+            <button class="tirar" aria-label="Tirar Decisões do Fed"><svg class="icone" aria-hidden="true"><use href="#i-x"/></svg></button>
+          </li>
+        </ul>
+        <form class="falar" id="falar">
+          <label class="campo" for="ajuste">Ajuste falando</label>
+          <div class="linha-form">
+            <input type="text" id="ajuste" placeholder="Ex.: menos regulação, mais segurança">
+            <button class="btn" type="submit">Ajustar</button>
+          </div>
+          <p class="ajuste-feito" id="ajuste-feito" aria-live="polite"></p>
+        </form>
+      </div>
+    </li>
+
+    <li class="passo" id="p-intens" hidden>
+      <h2 id="t-intens">Quando escrever para você</h2>
+      <fieldset class="intens" aria-labelledby="t-intens">
+        <label class="opcao"><input type="radio" name="intens" value="grande" checked><b>Só o grande</b><small>Um alerta quando um fenômeno for confirmado. É o padrão.</small></label>
+        <label class="opcao"><input type="radio" name="intens" value="semanal"><b>Semanal</b><small>Sem alerta: entra no resumo de segunda.</small></label>
+        <label class="opcao"><input type="radio" name="intens" value="tudo"><b>Tudo</b><small>Alerta e resumo de segunda.</small></label>
+      </fieldset>
+      <button class="primario" id="ver-previa">Ver como o e-mail teria chegado</button>
+    </li>
+
+    <li class="passo" id="p-previa" hidden>
+      <h2>Nos últimos 30 dias, você teria recebido</h2>
+      <p class="previa-conta" id="previa-conta" aria-live="polite"></p>
+      <figure class="traco grande" id="traco-previa" role="img" aria-label="Bitcoin de 10/11 a 09/12 com as datas em que você teria recebido e-mail.">
+        <span class="marco aparece" id="marco-alerta" style="--x:86.2%; --em:.862">05/12 <b>alerta</b></span>
+        <svg class="papel" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
+          <line class="base" x1="0" y1="30" x2="300" y2="30"/>
+          <g class="desenho">
+            <rect class="faixa" x="237.9" y="0" width="20.7" height="60"/>
+            <polyline class="linha" points="0.0,34.7 10.3,29.2 20.7,38.4 31.0,40.3 41.4,44.5 51.7,25.8 62.1,31.6 72.4,29.9 82.8,37.0 93.1,34.1 103.4,42.0 113.8,24.9 124.1,25.9 134.5,29.8 144.8,35.6 155.2,27.6 165.5,29.6 175.9,32.4 186.2,32.1 196.6,27.5 206.9,31.7 217.2,29.7 227.6,33.0 237.9,55.6 248.3,58 258.6,42.4 269.0,12.3 279.3,25.1 289.7,30.5 300.0,25.9"/>
+          </g>
+          <line class="evento aparece" id="linha-alerta" style="--em:.862" x1="258.6" y1="0" x2="258.6" y2="60"/>
+          <g id="linhas-semana">
+            <line class="semana aparece" style="--em:.207" x1="62.1" y1="44" x2="62.1" y2="60"/>
+            <line class="semana aparece" style="--em:.448" x1="134.5" y1="44" x2="134.5" y2="60"/>
+            <line class="semana aparece" style="--em:.690" x1="206.9" y1="44" x2="206.9" y2="60"/>
+            <line class="semana aparece" style="--em:.931" x1="279.3" y1="44" x2="279.3" y2="60"/>
+          </g>
+        </svg>
+        <span class="semana-rotulo aparece" data-semana style="--x:20.7%; --em:.207">16/11</span>
+        <span class="semana-rotulo aparece" data-semana style="--x:44.8%; --em:.448">23/11</span>
+        <span class="semana-rotulo aparece" data-semana style="--x:69%; --em:.690">30/11</span>
+        <span class="semana-rotulo aparece" data-semana style="--x:93.1%; --em:.931">07/12</span>
+      </figure>
+      <div class="previa-assunto" id="previa-assunto">
+        <svg class="icone" aria-hidden="true"><use href="#i-email"/></svg>
+        <div><small>Assunto do alerta de 05/12</small><strong>Meu Bitcoin · criptografia em risco, BTC −26,9% em 3 dias</strong></div>
+        <button class="btn" data-ir="email">Abrir o e-mail</button>
+      </div>
+    </li>
+  </ol>
+
+  <div class="salvar-barra">
+    <button class="primario" id="salvar" disabled aria-describedby="salvar-dica">Salvar assunto</button>
+    <p id="salvar-dica">Veja a prévia antes de salvar.</p>
+    <p class="salvo" id="salvo" aria-live="polite"></p>
+  </div>
+</section>
+
+<!-- ======================= E-MAIL ======================= -->
+<section class="vista" id="v-email" role="tabpanel" aria-labelledby="aba-email" hidden>
+  <div class="topo">
+    <div>
+      <h1 tabindex="-1">E-mail de 05/12</h1>
+      <p>O alerta que "Meu Bitcoin" teria mandado. O texto vem da análise real da IA sobre o caso, rodada em 09/12 com as notícias e os preços daqueles dias.</p>
+    </div>
+    <fieldset class="versao">
+      <legend>Versão do e-mail</legend>
+      <label><input type="radio" name="versao" value="dono" checked>Dono</label>
+      <label><input type="radio" name="versao" value="terceiros">Terceiros</label>
+    </fieldset>
+  </div>
+
+  <article class="email" aria-label="E-mail de alerta">
+    <header class="email-cab">
+      <dl>
+        <dt>De</dt><dd>Caetus Monitor</dd>
+        <dt>Assunto</dt><dd class="email-assunto" id="email-assunto">Meu Bitcoin · criptografia em risco, BTC −26,9% em 3 dias</dd>
+        <dt>Quando</dt><dd>sex., 05/12, <span class="num">20h17</span></dd>
+      </dl>
+    </header>
+    <div class="email-corpo">
+      <figure class="traco" role="img" aria-label="Bitcoin, variação diária de 10/11 a 05/12, com as quedas de 03 a 05/12 em destaque.">
+        <span class="marco" style="--x:86.2%">03 a 05/12 <b>−26,9%</b></span>
+        <svg class="papel" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
+          <line class="base" x1="0" y1="30" x2="300" y2="30"/>
+          <rect class="faixa" x="237.9" y="0" width="20.7" height="60"/>
+          <polyline class="linha" points="0.0,34.7 10.3,29.2 20.7,38.4 31.0,40.3 41.4,44.5 51.7,25.8 62.1,31.6 72.4,29.9 82.8,37.0 93.1,34.1 103.4,42.0 113.8,24.9 124.1,25.9 134.5,29.8 144.8,35.6 155.2,27.6 165.5,29.6 175.9,32.4 186.2,32.1 196.6,27.5 206.9,31.7 217.2,29.7 227.6,33.0 237.9,55.6 248.3,58 258.6,42.4"/>
+          <line class="evento" x1="258.6" y1="0" x2="258.6" y2="60"/>
+        </svg>
+        <figcaption><span class="num">10/11</span><span>Bitcoin, variação diária · meia altura = 12%</span><span class="num">05/12</span></figcaption>
+      </figure>
+
+      <dl class="tres">
+        <dt>O que aconteceu</dt>
+        <dd>Anthropic e OpenAI dizem que modelos delas acharam fraquezas teóricas na criptografia usada na internet. Segundo elas, não há ameaça imediata; a troca para criptografia pós-quântica vai até 2027.</dd>
+        <dt>O que isso provoca</dt>
+        <dd>Perde quem depende dessa criptografia: o Bitcoin, pelo medo de carteiras vulneráveis, e os bancos, que vão ter de trocar sistemas. Ganha quem vende a troca: segurança pós-quântica.</dd>
+        <dt>Como o mercado leu</dt>
+        <dd>O medo entrou no preço antes da declaração: <span data-ticker="BTC">Bitcoin</span> <span class="num">−26,9%</span> e Ether <span class="num">−19,3%</span> entre 03 e 05/12. O primeiro sinal público saiu em 30/11.</dd>
+      </dl>
+
+      <section class="so-dono" aria-labelledby="t-oport">
+        <h2 id="t-oport">Oportunidade, com risco</h2>
+        <ul class="teses">
+          <li>
+            <p>O Bitcoin pode ter caído mais do que o fato justifica: a própria declaração diz que não há ameaça imediata.</p>
+            <dl><dt>Risco</dt><dd>Um ataque real a carteiras traria nova queda.</dd><dt>Invalida se</dt><dd>A fraqueza for explorada na prática.</dd></dl>
+          </li>
+          <li>
+            <p>Segurança pós-quântica (a IBM é um exemplo): a troca até 2027 cria demanda.</p>
+            <dl><dt>Risco</dt><dd>Adoção mais lenta que o esperado.</dd><dt>Invalida se</dt><dd>A ameaça continuar só teórica e ninguém trocar.</dd></dl>
+          </li>
+        </ul>
+      </section>
+
+      <section class="so-terceiros" aria-labelledby="t-ganha" hidden>
+        <h2 id="t-ganha">Quem pode ganhar</h2>
+        <p>Empresas de segurança digital que vendem a troca para criptografia pós-quântica.</p>
+        <p class="nota-desenho"><strong>Nota do desenho:</strong> para terceiros não existe "Oportunidade". Sem ticker, sem empresa citada e sem "caiu demais": avaliar preço é recomendação. Proposta a confirmar.</p>
+      </section>
+
+      <p class="hipotese"><svg class="icone" aria-hidden="true"><use href="#i-alerta"/></svg><span>A ligação entre a queda e a notícia é hipótese, apoiada na ordem dos fatos e em 5 notícias.</span></p>
+
+      <details class="detalhe">
+        <summary>Detalhe: a cadeia e as notícias</summary>
+        <p class="cadeia">Fraqueza na criptografia → medo de carteiras e sistemas vulneráveis → cripto e bancos perdem → segurança pós-quântica ganha.</p>
+        <ol class="noticias">
+          <li>Big techs pedem troca urgente para criptografia mais forte <span>· The Guardian</span></li>
+          <li>NSA e big techs alertam para a ameaça da IA à criptografia <span>· Reuters</span></li>
+          <li>Anthropic e OpenAI querem terminar a troca pós-quântica até junho de 2027 <span>· Bloomberg</span></li>
+          <li>Empresas dizem que as falhas achadas por IA não são ameaça imediata <span>· Bitcoin Magazine</span></li>
+          <li>Amazon, Apple e outras pedem criptografia mais forte <span>· Fortune</span></li>
+        </ol>
+      </details>
+
+      <div class="email-pe">
+        <button class="btn" id="silenciar"><svg class="icone" aria-hidden="true"><use href="#i-silencio"/></svg><span>Não me mande isso</span></button>
+        <p id="silenciado" aria-live="polite"></p>
+      </div>
+    </div>
+  </article>
+</section>
+</main>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  // régua de 60 dias
+  const regua = $("#regua");
+  const ns = "http://www.w3.org/2000/svg";
+  for (let i = 0; i < 60; i++) {
+    const x = 2 + i * (596 / 59);
+    const l = document.createElementNS(ns, "line");
+    l.setAttribute("x1", x); l.setAttribute("x2", x);
+    l.setAttribute("y1", (i + 1) % 10 === 0 ? 0 : 5); l.setAttribute("y2", 16);
+    l.setAttribute("vector-effect", "non-scaling-stroke");
+    if ((i + 1) % 10 === 0) l.classList.add("dez");
+    regua.appendChild(l);
+  }
+
+  // abas
+  const abas = $$(".aba");
+  function mostrar(nome, focar = true) {
+    abas.forEach((a) => {
+      const ativa = a.id === "aba-" + nome;
+      a.setAttribute("aria-selected", ativa);
+      a.tabIndex = ativa ? 0 : -1;
+      $("#" + a.getAttribute("aria-controls")).hidden = !ativa;
+    });
+    window.scrollTo({ top: 0 });
+    if (focar) $("#v-" + nome + " h1").focus();
+  }
+  abas.forEach((a, i) => {
+    a.addEventListener("click", () => mostrar(a.id.slice(4), false));
+    a.addEventListener("keydown", (e) => {
+      const passo = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!passo) return;
+      const prox = abas[(i + passo + abas.length) % abas.length];
+      prox.focus(); prox.click();
+    });
+  });
+  $$("[data-ir]").forEach((b) => b.addEventListener("click", () => mostrar(b.dataset.ir)));
+
+  // pausar / retomar
+  $$("[data-pausar]").forEach((b) => b.addEventListener("click", () => {
+    const est = b.closest(".estacao");
+    const rotulo = $("[data-rotulo]", est);
+    const icone = $(".estado use", est);
+    if (est.dataset.estado === "pausada") {
+      est.dataset.estado = est.dataset.antes || "escutando";
+      rotulo.textContent = est.dataset.rotuloAntes || "Escutando · só o grande";
+      icone.setAttribute("href", est.dataset.estado === "falha" ? "#i-alerta" : "#i-escuta");
+      $("span", b).textContent = "Pausar"; $("use", b).setAttribute("href", "#i-pausa");
+    } else {
+      est.dataset.antes = est.dataset.estado;
+      est.dataset.rotuloAntes = rotulo.textContent;
+      est.dataset.estado = "pausada";
+      rotulo.textContent = "Pausada: nada é lido nem enviado";
+      icone.setAttribute("href", "#i-pausa");
+      $("span", b).textContent = "Retomar"; $("use", b).setAttribute("href", "#i-play");
+    }
+  }));
+
+  // novo assunto
+  const frase = $("#frase"), montar = $("#montar");
+  frase.addEventListener("input", () => { montar.disabled = !frase.value.trim(); });
+  montar.addEventListener("click", () => {
+    $("#p-ficha").hidden = false;
+    const esq = $("#esqueleto"), txt = $("#esqueleto-texto"), ficha = $("#ficha");
+    esq.hidden = false; ficha.hidden = true;
+    $("#nome").value = /bitcoin/i.test(frase.value) ? "Meu Bitcoin" : "Meu assunto";
+    const etapas = ["Montando a ficha…", "Testando a fonte 1 de 4…", "Testando a fonte 2 de 4…", "Testando a fonte 3 de 4…", "Testando a fonte 4 de 4…"];
+    let i = 0;
+    txt.textContent = etapas[0];
+    const t = setInterval(() => {
+      i++;
+      if (i < etapas.length) { txt.textContent = etapas[i]; return; }
+      clearInterval(t);
+      esq.hidden = true; esq.setAttribute("aria-busy", "false");
+      ficha.hidden = false; $("#p-intens").hidden = false;
+      $("#nome").focus();
+    }, 320);
+  });
+  $("#vigias-ficha").addEventListener("click", (e) => {
+    const b = e.target.closest(".tirar");
+    if (!b) return;
+    const li = b.closest("li");
+    $("#ajuste-feito").textContent = "Tirado: " + $("b", li).textContent + ".";
+    li.remove();
+  });
+  $("#falar").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const pedido = $("#ajuste").value.trim();
+    const saida = $("#ajuste-feito");
+    if (!pedido) { saida.textContent = "Escreva o que quer mudar, por exemplo: menos regulação, mais segurança."; return; }
+    const reg = $('[data-v="regulacao"]');
+    if (reg && /regula/i.test(pedido)) {
+      reg.remove();
+      const novo = document.createElement("li");
+      novo.dataset.v = "ataques";
+      novo.innerHTML = '<svg class="icone" aria-hidden="true"><use href="#i-tema"/></svg><div><b>Ataques a carteiras e corretoras</b><small>Notícias sobre roubo e invasão em cripto.</small><small class="teste"><svg class="icone" aria-hidden="true"><use href="#i-check"/></svg>Fonte testada: 21 notícias em 30 dias</small></div><button class="tirar" aria-label="Tirar Ataques a carteiras"><svg class="icone" aria-hidden="true"><use href="#i-x"/></svg></button>';
+      $("#vigias-ficha").appendChild(novo);
+      saida.textContent = "Ajustado: saiu regulação; entrou ataques a carteiras e corretoras.";
+    } else {
+      saida.textContent = "Neste protótipo só o exemplo \"menos regulação, mais segurança\" muda a ficha.";
+    }
+  });
+
+  const contas = {
+    grande: { texto: "<b>1 alerta</b>, em 05/12.", alerta: true, semanas: false },
+    semanal: { texto: "<b>4 resumos de segunda</b>. A queda de 03 a 05/12 entraria no de 07/12.", alerta: false, semanas: true },
+    tudo: { texto: "<b>1 alerta</b> (05/12) e <b>4 resumos de segunda</b>.", alerta: true, semanas: true },
+  };
+  function previa() {
+    const escolha = contas[$('input[name="intens"]:checked').value];
+    $("#previa-conta").innerHTML = escolha.texto;
+    $("#marco-alerta").hidden = !escolha.alerta;
+    $("#linha-alerta").style.display = escolha.alerta ? "" : "none";
+    $("#previa-assunto").hidden = !escolha.alerta;
+    $("#linhas-semana").style.display = escolha.semanas ? "" : "none";
+    $$("[data-semana]").forEach((s) => { s.hidden = !escolha.semanas; });
+    const fig = $("#traco-previa");
+    fig.classList.remove("registrando"); void fig.offsetWidth; fig.classList.add("registrando");
+  }
+  $("#ver-previa").addEventListener("click", () => {
+    $("#p-previa").hidden = false;
+    previa();
+    $("#salvar").disabled = false;
+    $("#salvar-dica").textContent = "Pronto para salvar. Dá para mudar tudo depois.";
+    $("#p-previa").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  });
+  $$('input[name="intens"]').forEach((r) => r.addEventListener("change", () => { if (!$("#p-previa").hidden) previa(); }));
+  $("#salvar").addEventListener("click", () => {
+    $("#salvo").textContent = "Assunto salvo: " + ($("#nome").value || "sem nome") + ". (No protótipo nada é gravado.)";
+  });
+
+  // e-mail: dono x terceiros
+  $$('input[name="versao"]').forEach((r) => r.addEventListener("change", () => {
+    const terceiros = r.value === "terceiros" && r.checked;
+    $(".so-dono").hidden = terceiros;
+    $(".so-terceiros").hidden = !terceiros;
+    $("#email-assunto").textContent = terceiros
+      ? "Meu Bitcoin · criptografia em risco, Bitcoin −26,9% em 3 dias"
+      : "Meu Bitcoin · criptografia em risco, BTC −26,9% em 3 dias";
+  }));
+  $("#silenciar").addEventListener("click", (e) => {
+    const b = e.currentTarget, rot = $("span", b), msg = $("#silenciado");
+    if (b.dataset.silenciado) {
+      delete b.dataset.silenciado; rot.textContent = "Não me mande isso"; msg.textContent = "Alertas deste tipo voltam a chegar.";
+    } else {
+      b.dataset.silenciado = "1"; rot.textContent = "Voltar a receber"; msg.textContent = "Pronto: alertas deste tipo em Meu Bitcoin ficam em silêncio.";
+    }
+  });
+})();
+</script>
+</body>
+</html>

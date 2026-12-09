@@ -1,0 +1,121 @@
+name: free-tier-watch
+
+# Confere os serviços gratuitos de todos os projetos e manda e-mail só quando algo muda.
+# Disparo principal: cron-job.org, segunda 08:00 (Brasília), via workflow_dispatch.
+# O schedule abaixo é a reserva, na terça. Rodar duas vezes na mesma semana não duplica
+# e-mail: o monitor compara com o retrato da rodada anterior.
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '0 12 * * 2'   # terça 09:00 em Brasília (UTC-3)
+
+concurrency:
+  group: free-tier-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FREE_TIER_WATCH_DIR: ${{ github.workspace }}/estado
+      # Neon: lista de serviços, retratos e arquivo de mudanças (docs/DESIGN-NEWSLETTER.md).
+      # Sem o secret, tudo segue como antes (servicos.yaml + branch de estado).
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      AVISO_EMAIL_PARA: ${{ secrets.AVISO_EMAIL_PARA }}
+      # Chaves: todas no cofre do painel (passo "Carrega as chaves do cofre", via $GITHUB_ENV).
+      # No GitHub só ficam o banco e a senha-mestra. Banco fora do ar = rodada falha e o
+      # Healthchecks avisa por conta própria que o ping não chegou.
+      COFRE_CHAVE: ${{ secrets.COFRE_CHAVE }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Carrega as chaves do cofre
+        if: env.DATABASE_URL != '' && env.COFRE_CHAVE != ''
+        run: python free-tier-watch/cofre.py exportar --github
+
+      - name: Vigia o catálogo de IA
+        if: env.DATABASE_URL != '' && env.COFRE_CHAVE != ''
+        continue-on-error: true
+        run: python free-tier-watch/catalogo_vigia.py rodar
+
+      - name: Avisa o healthchecks que a rodada começou
+        if: env.HEALTHCHECKS_PING_URL != ''
+        run: curl -fsS -m 10 --retry 3 "$HEALTHCHECKS_PING_URL/start" || true
+
+      # Retratos ficam numa branch própria, não em actions/cache: cache sem acesso por
+      # 7 dias é apagado, e sem retrato anterior o monitor nunca detecta mudança.
+      - name: Restaura os retratos da branch de estado
+        run: |
+          git config user.name "caetus-monitor"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin estado/free-tier-watch >/dev/null; then
+            git fetch --depth=1 origin estado/free-tier-watch
+            git worktree add --detach estado FETCH_HEAD
+          else
+            echo "Branch de estado ainda não existe: esta rodada grava a linha de base."
+            git worktree add --detach estado
+            git -C estado checkout --orphan estado-novo
+            git -C estado rm -rf --quiet .
+          fi
+
+      # O banco vence a branch: sobrescreve os retratos que ele tem e traz a lista de
+      # serviços cadastrada (inclusive pela tela/MCP). Se o Neon falhar, a rodada segue
+      # com a branch e o servicos.yaml: banco fora do ar nunca impede o aviso.
+      - name: Baixa serviços e retratos do banco
+        if: env.DATABASE_URL != ''
+        continue-on-error: true
+        run: |
+          python free-tier-watch/banco.py baixar --dir estado
+          echo "FREE_TIER_WATCH_REGISTRO=$PWD/estado/registro.json" >> "$GITHUB_ENV"
+
+      - name: Confere os serviços
+        run: |
+          set +e
+          python free-tier-watch/watch.py check --json > resultado.json
+          codigo=$?
+          set -e
+          # 0 = nada crítico, 1 = crítico mudou ou caiu. Os dois são resposta válida:
+          # quem decide o aviso é o passo seguinte. JSON inválido derruba a rodada.
+          python -c "import json; d=json.load(open('resultado.json')); print(d['verificados'], 'verificados,', d['com_mudanca'], 'com mudança, código', $codigo)"
+
+      - name: Envia e-mail se algo mudou
+        env:
+          AVISO_EMAIL_DE: ${{ secrets.AVISO_EMAIL_DE }}
+          AVISO_EMAIL_PARA: ${{ secrets.AVISO_EMAIL_PARA }}
+          RESUMO_IA_PROVEDOR: ${{ vars.RESUMO_IA_PROVEDOR }}
+          RESUMO_IA_MODELO: ${{ vars.RESUMO_IA_MODELO }}
+        run: python free-tier-watch/enviar_email.py --resultado resultado.json
+
+      # Só grava depois do e-mail: se o envio falhar, a mudança continua pendente e é
+      # detectada de novo na próxima rodada, em vez de sumir em silêncio.
+      - name: Grava os retratos novos na branch de estado
+        run: |
+          cd estado
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -q -m "retrato $(date -u +%Y-%m-%dT%H:%MZ)"
+          fi
+          git push origin HEAD:refs/heads/estado/free-tier-watch
+
+      # Também só depois do e-mail. Grava retratos, controle e cada mudança (arquivo da
+      # newsletter). Falha aqui não perde nada: a branch acima já guardou os retratos.
+      - name: Grava retratos e mudanças no banco
+        if: env.DATABASE_URL != ''
+        continue-on-error: true
+        run: python free-tier-watch/banco.py subir --dir estado --resultado resultado.json
+
+      - name: Confirma ao healthchecks que terminou
+        if: success() && env.HEALTHCHECKS_PING_URL != ''
+        run: curl -fsS -m 10 --retry 3 "$HEALTHCHECKS_PING_URL"
+
+      - name: Avisa o healthchecks que falhou
+        if: failure() && env.HEALTHCHECKS_PING_URL != ''
+        run: curl -fsS -m 10 --retry 3 "$HEALTHCHECKS_PING_URL/fail" || true
