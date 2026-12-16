@@ -1,0 +1,55 @@
+name: diario
+
+# E-mail diário curto (free-tier-watch/diario.py, decisão do dono em 16/12/2026): dias úteis às
+# 18h30 de Brasília, depois do fechamento da B3 (17h) e de Nova York (18h). Lê o mercado na hora
+# (mercado.py) e manda: como fechou a bolsa e por quê, os setores dos cards que andaram fora do
+# normal e por quê (notícias + IA que só escolhe a manchete), macro do Brasil (Banco Central e
+# Tesouro, sem IA) e fenômenos confirmados nas últimas 24 h. Trava de um e-mail por dia: disparo
+# repetido não manda de novo.
+#
+# Disparo principal: cron-job.org (workflow_dispatch), porque o agendador do GitHub atrasou e
+# pulou rodadas (09-16/12: 9 de 84). O schedule abaixo fica como reserva.
+on:
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Manda sem registrar (dá para repetir)'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '30 21 * * 1-5'   # 18h30 em Brasília (UTC-3)
+
+concurrency:
+  group: diario
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      COFRE_CHAVE: ${{ secrets.COFRE_CHAVE }}
+      AVISO_EMAIL_DE: ${{ secrets.AVISO_EMAIL_DE }}
+      AVISO_EMAIL_PARA: ${{ secrets.AVISO_EMAIL_PARA }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Aplica migrações pendentes
+        run: python free-tier-watch/banco.py migrar
+
+      - name: Carrega as chaves do cofre
+        run: python free-tier-watch/cofre.py exportar --github
+
+      - name: Lê o mercado (fechamento)
+        run: python free-tier-watch/mercado.py
+
+      - name: Manda o diário
+        run: python free-tier-watch/diario.py ${{ inputs.teste && '--teste' || '' }}

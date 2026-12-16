@@ -39,7 +39,22 @@ radar-noticias.yml (minuto 17 das horas pares UTC, 47 min depois de cada leitura
       │              e o que invalida, "como o mercado leu"
       └─ rodadas     cada rodada grava uma linha; buraco de 12 h vira aviso de cegueira
 semanal.py (segunda 07h) seção "Mercado da semana" e aviso de cegueira
+diario.yml (dias úteis 18h30, depois do fechamento)
+ ├─ mercado.py       leitura de fechamento
+ └─ diario.py        e-mail curto: bolsa do dia e por quê, setores que andaram (2% no dia, 4% no
+      │              cripto ou fora do normal) e por quê, macro do Brasil, fenômenos de 24 h
+      ├─ foco.url_busca  manchetes de 48 h por ativo + as da bolsa do país
+      ├─ IA          só escolhe a manchete que explica; o código confere número, cópia e recomendação
+      └─ macro.py    Banco Central (Selic, IPCA 12 m, PTAX, Focus) e Tesouro Direto, sem IA, sem banco
 ```
+
+Curiosidade que só o Hacker News viu e cujos ativos não andaram (`semanal.so_curiosidade`) fica só
+no painel: sai da semanal, do diário e do aviso imediato (decisão do dono, 16/12/2026).
+
+Disparo: o agendador do GitHub atrasou e pulou rodadas (09-16/12: 9 de 84; a leitura das 12h30
+saiu às 4h). O disparo principal é o cron-job.org (workflow_dispatch com o token
+`GITHUB_TOKEN_CRON_JOB_ORG`, que precisa de Actions: leitura e escrita no repo); o `schedule` de
+cada workflow fica como reserva.
 
 A IA da triagem e a do foco pensam em nível médio (`reasoning_effort`); no alto, o gpt-oss gastava
 todo o limite pensando e não respondia. A Groq grátis tem 8 mil tokens por minuto, somando entrada e
@@ -62,6 +77,7 @@ de chips (`foco.fala_de_chips`): o molde "IA → chips" voltava mesmo proibido n
 | `free-tier-watch/banco.py` + `neon.py` | Ponte com o Neon: `baixar` (lista + retratos) antes da checagem, `subir` (retratos, controle, mudanças, envio) depois do e-mail. Só biblioteca padrão, pela API SQL HTTP do Neon. |
 | `sql/NNNN_*.sql` | Esquema do banco. Aplicar com `python free-tier-watch/banco.py migrar`. |
 | `free-tier-watch/mercado.py` + `.github/workflows/mercado.yml` | Leitura do mercado 2x/dia (sem IA). |
+| `free-tier-watch/diario.py` + `macro.py` + `.github/workflows/diario.yml` | E-mail diário dos dias úteis: por quê de cada movimento e macro do Brasil. |
 | `free-tier-watch/fenomenos.py`, `foco.py`, `sinais.py`, `semanal.py` | Triagem, análise de 2ª ordem, sinais e e-mail semanal. |
 | `free-tier-watch/avaliar.py` + `casos/*.json` | Avaliação com a IA de verdade num caso real congelado, com rubrica. |
 
@@ -117,6 +133,10 @@ de chips (`foco.fala_de_chips`): o molde "IA → chips" voltava mesmo proibido n
 | `[monitor] resumo de MM/AAAA: nada mudou` | Prova de vida: 1ª rodada do mês sem mudança |
 | `[monitor] free-tier-watch ligado: ...` | Só na primeiríssima rodada |
 | `[TESTE] ...` | Veio do botão `teste-email`; rodada de 05/10 + um caso crítico inventado |
+| `[diário] DD/MM: Ibovespa ... · dólar ... · <ativo que mais andou>` | Dias úteis 18h30 (`diario.yml`), um por dia |
+| `[monitor] Semana de DD/MM: ...` | Segunda 07h, a semanal |
+| `[fenômeno] ...` / `[análise] ...` | Fenômeno confirmado / fim do modo foco |
+| `[alerta] ...` | Alerta de preço que você pediu pelo MCP |
 
 ## Como testar
 - **Na nuvem:** Actions > `teste-email` > Run workflow. Roda os testes e manda o e-mail

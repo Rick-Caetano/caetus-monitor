@@ -96,6 +96,16 @@ def evidencias(f: dict[str, Any]) -> list[str]:
     return [s["rotulo"] for s in sorted(melhor.values(), key=lambda s: -s["pontos"])]
 
 
+def so_curiosidade(f: dict[str, Any], movidos: set[str]) -> bool:
+    """Item que só o Hacker News viu e cujos ativos não andaram fora do normal (`movidos`): fica no
+    painel e sai dos e-mails (decisão do dono, 16/12: curiosidade de tecnologia só entra se mexer
+    de verdade num card)."""
+    fontes = {s.get("fonte") for s in f.get("sinais") or []}
+    if fontes != {"hn"}:
+        return False
+    return not (set(mercado.tickers_de(f)) & movidos)
+
+
 def trajetoria(f: dict[str, Any]) -> dict[str, Any]:
     """Dias com sinal, desde quando, e a força do primeiro e do último dia."""
     por_dia: dict[str, list[dict[str, Any]]] = {}
@@ -521,9 +531,13 @@ def rodar(db: Neon, emails: list[str] | None = None, agora: datetime | None = No
             relato.append(f"{u['email']}: semanal já enviada nos últimos 3 dias")
             continue
         fen, ver = _da_semana(db, u["id"])
-        nota = aprimorar(db, u["id"], fen + ver)
         desde = agora - timedelta(days=7)
         movs = mercado.semana(db, desde, u["id"])
+        movidos = {str(m["ticker"]) for m in movs}
+        cortados = [f for f in fen + ver if so_curiosidade(f, movidos)]
+        fen = [f for f in fen if f not in cortados]
+        ver = [f for f in ver if f not in cortados]
+        nota = aprimorar(db, u["id"], fen + ver)
         momentos = [datetime.fromtimestamp(float(l["t"]), timezone.utc) for l in db.consultar(
             "select extract(epoch from em)::float as t from rodadas where tipo = 'fenomenos' "
             "and em > $1::timestamptz - interval '2 days' order by em", [desde.isoformat()])]
@@ -532,7 +546,8 @@ def rodar(db: Neon, emails: list[str] | None = None, agora: datetime | None = No
         para = [d for d in (u["destinos"] or []) if d.strip()] or [u["email"]]
         enviar(para, assunto, texto, corpo)  # falhou: levanta e nada é registrado (regra de ouro 2)
         relato.append(f"{u['email']}: {len(fen)} fenômeno(s), {len(ver)} em verificação, {len(movs)} movimento(s) "
-                      f"de mercado, {len(buracos)} buraco(s) sem rodada para {', '.join(para)}"
+                      f"de mercado, {len(buracos)} buraco(s) sem rodada, {len(cortados)} curiosidade(s) só no "
+                      f"painel, para {', '.join(para)}"
                       + (f" (IA: {nota})" if nota else ""))
         if teste:
             continue

@@ -56,6 +56,13 @@ class Serie(unittest.TestCase):
     def test_corpo_sem_resultado_vira_lista_vazia(self):
         self.assertEqual(mercado.ler_serie(json.dumps({"chart": {"result": None}})), [])
 
+    def test_nome_da_empresa_vem_do_yahoo(self):
+        corpo = json.loads(yahoo([10.0, 11.0]))
+        corpo["chart"]["result"][0]["meta"]["shortName"] = "Apple Inc."
+        self.assertEqual(mercado.nome_yahoo(json.dumps(corpo)), "Apple Inc.")
+        self.assertIsNone(mercado.nome_yahoo(yahoo([10.0])))
+        self.assertIsNone(mercado.nome_yahoo("não é json"))
+
 
 class Medida(unittest.TestCase):
     def test_queda_do_bitcoin_e_anormal_com_z_muito_negativo(self):
@@ -124,10 +131,13 @@ class Sinal(unittest.TestCase):
 
 
 def buscar_falso(url, headers=None):
+    # A série termina hoje: texto_recente e semana olham os últimos 7 dias, e um início fixo
+    # (01/11) fazia o teste passar só até 14/12/2026.
+    inicio = date.today() - timedelta(days=34)
     if "BTC-USD" in url:
-        return 200, yahoo(calmos() + QUEDA, inicio=date(2026, 11, 1))
+        return 200, yahoo(calmos() + QUEDA, inicio=inicio)
     if "finance.yahoo.com" in url:
-        return 200, yahoo(calmos(34), inicio=date(2026, 11, 1))
+        return 200, yahoo(calmos(34), inicio=inicio)
     return 503, "fora do ar"
 
 

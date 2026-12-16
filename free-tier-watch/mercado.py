@@ -98,6 +98,16 @@ def ler_serie(corpo: str) -> list[tuple[date, float]]:
     return serie
 
 
+def nome_yahoo(corpo: str) -> str | None:
+    """Nome curto da empresa no Yahoo ("Apple Inc."), para ativo que só chegou pelo ticker."""
+    try:
+        meta = ((json.loads(corpo).get("chart") or {}).get("result") or [{}])[0].get("meta") or {}
+    except (ValueError, AttributeError, TypeError, IndexError):
+        return None
+    nome = str(meta.get("shortName") or meta.get("longName") or "").strip()
+    return nome[:60] or None
+
+
 def medir(serie: list[tuple[date, float]]) -> dict[str, Any]:
     """Preço, variação de 1 e 3 pregões (%) e z do movimento de 3 pregões."""
     precos = [p for _, p in serie]
@@ -359,6 +369,8 @@ def rodar(db, agora: datetime | None = None, buscar_fn: Callable | None = None, 
         m = medir(serie)
         medidas[a.ticker] = m
         lidos += 1
+        if a.nome == a.ticker.removesuffix(".SA"):  # chegou só pelo ticker (carteira, fenômeno)
+            a = Ativo(a.ticker, nome_yahoo(corpo) or a.nome, a.mercado, a.cripto)
         e_anormal = anormal(m)
         if e_anormal:
             gritos.append(sinal(a, m)["rotulo"])

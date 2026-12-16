@@ -381,7 +381,17 @@ def _avisar(db: Neon, u: dict[str, Any], agora: datetime) -> list[str]:
         "and confirmado_em > now() - interval '2 days' order by forca desc limit $2", [u["id"], vagas])]
     relato = []
     para = [d for d in (u.get("destinos") or []) if d.strip()] or [u["email"]]
+    movidos = {str(m["ticker"]) for m in mercado.semana(db, agora - timedelta(days=3), None)} if ids else set()
     for f in semanal.carregar(db, ids):
+        if semanal.so_curiosidade(f, movidos):  # só o Hacker News viu e nada andou: fica no painel
+            db.lote([
+                ("insert into decisoes (rodada, usuario_id, fenomeno_id, decisao, motivo) values "
+                 "('fenomenos', $1, $2, 'aviso_cortado', 'curiosidade: só o Hacker News e nenhum ativo andou')",
+                 [u["id"], f["id"]]),
+                ("update fenomenos set avisado_em = now() where id = $1", [f["id"]]),
+            ])
+            relato.append(f"aviso cortado (curiosidade): {f['titulo']}")
+            continue
         assunto, texto, corpo = semanal.montar_alerta(f, agora)
         semanal.enviar(para, assunto, texto, corpo)  # falhou: levanta e nada é marcado
         db.lote([
